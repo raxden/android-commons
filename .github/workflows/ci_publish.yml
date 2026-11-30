@@ -198,7 +198,7 @@ jobs:
     needs: [ bump, computeChangedModules ]
     if: ${{ needs.computeChangedModules.outputs.hasModules == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 75
 
     steps:
       - uses: actions/checkout@v7
@@ -259,7 +259,7 @@ jobs:
     needs: [ bump-bom, computeChangedModules ]
     if: ${{ needs.computeChangedModules.outputs.hasModules == 'true' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 75
 
     steps:
       - uses: actions/checkout@v7
