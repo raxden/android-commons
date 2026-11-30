@@ -88,9 +88,13 @@ fun VideoScreen() {
 
 If no activity is found in the context (for example in a preview), nothing changes.
 
-### DevicePreviews
+### PreviewDevices
 
-`com.raxdenstudios.commons.android.compose.preview.DevicePreviews` is a multi preview annotation that renders a composable in light and dark phone previews.
+`com.raxdenstudios.commons.android.compose.preview.PreviewDevices` is a multi preview annotation that renders a composable in light and dark phone previews.
+
+## Renamed in 5.0.0
+
+- `DevicePreviews` is now `PreviewDevices` (multi preview annotations must start with `Preview`): rename the annotation and its import in your code. No deprecated alias is kept.
 
 ## Removed in 2.0.0
 
