@@ -1,5 +1,5 @@
 name: 'Bump modules version'
-description: 'Increments the version of one or more Gradle modules (patch/minor/major), commits each change individually and optionally pushes the result to origin'
+description: 'Increments the version of one or more Gradle modules (patch/minor/major) by editing their version.properties in shell (Gradle only as fallback), commits each change individually and optionally pushes the result to origin. Gradle/JDK setup is not needed when every module resolves to a version file'
 
 inputs:
   modules:
@@ -63,11 +63,72 @@ runs:
         set -euo pipefail
 
         case "${{ inputs.version }}" in
-          patch) task=increasePatchVersion ;;
-          minor) task=increaseMinorVersion ;;
-          major) task=increaseMajorVersion ;;
+          patch|minor|major) ;;
           *) echo "version must be patch|minor|major"; exit 1 ;;
         esac
+        task="increase$(tr 'a-z' 'A-Z' <<< "${{ inputs.version }}" | cut -c1)$(cut -c2- <<< "${{ inputs.version }}")Version"
+
+        # Resolve the version file of a module exactly as the android-versioning
+        # plugin does: `versioning { filePath = ... }` of the module build file, default
+        # ./version.properties relative to the module dir; "$rootDir/..." is the repo root.
+        # Prints the path, or returns 1 when it cannot be resolved safely (Gradle fallback).
+        resolve_version_file() {
+          local module="$1" dir bf line value file
+          dir="${module#:}"; dir="${dir//://}"; dir="${dir:-.}"
+          [[ -d "$dir" ]] || return 1
+          bf=""
+          [[ -f "$dir/build.gradle.kts" ]] && bf="$dir/build.gradle.kts"
+          [[ -z "$bf" && -f "$dir/build.gradle" ]] && bf="$dir/build.gradle"
+          line=""
+          [[ -n "$bf" ]] && line=$(grep -E '^[[:space:]]*filePath[[:space:]]*=' "$bf" | head -n 1 || true)
+          if [[ -z "$line" ]]; then
+            file="$dir/version.properties"
+          else
+            value=$(sed -E 's/^[[:space:]]*filePath[[:space:]]*=[[:space:]]*"([^"]*)".*$/\1/' <<< "$line")
+            [[ "$value" != "$line" ]] || return 1
+            case "$value" in
+              '$rootDir/'*) file="./${value#'$rootDir/'}" ;;
+              '${rootDir}/'*) file="./${value#'${rootDir}/'}" ;;
+              *'$'*|/*|'') return 1 ;;
+              *) file="$dir/$value" ;;
+            esac
+          fi
+          [[ -f "$file" ]] || return 1
+          printf '%s\n' "$file"
+        }
+
+        # Read KEY from a properties file (0 when absent). Fails when not a number.
+        prop() {
+          local v
+          v=$(sed -n "s/^$2=//p" "$1" | tr -d '[:space:]' | tail -n 1)
+          v="${v:-0}"
+          [[ "$v" =~ ^[0-9]+$ ]] || return 1
+          echo "$v"
+        }
+
+        # Same semantics as the Gradle tasks: patch -> PATCH+1, DEV=0;
+        # minor -> MINOR+1, PATCH=0, DEV=0; major -> MAJOR+1, MINOR=0, PATCH=0, DEV=0.
+        # Rewrites the 4 keys in place and refreshes the leading date comment.
+        bump_file() {
+          local f="$1" type="$2" major minor patch tmp
+          major=$(prop "$f" MAJOR) && minor=$(prop "$f" MINOR) && patch=$(prop "$f" PATCH) || return 1
+          prop "$f" DEV > /dev/null || return 1
+          major=$((10#$major)); minor=$((10#$minor)); patch=$((10#$patch))
+          case "$type" in
+            patch) patch=$((patch + 1)) ;;
+            minor) minor=$((minor + 1)); patch=0 ;;
+            major) major=$((major + 1)); minor=0; patch=0 ;;
+          esac
+          tmp=$(mktemp)
+          {
+            # java.util.Properties.store header: Date.toString() in the runner timezone (UTC)
+            echo "#$(date -u '+%a %b %d %H:%M:%S UTC %Y')"
+            grep -vE '^(#|MAJOR=|MINOR=|PATCH=|DEV=)' "$f" || true
+            printf 'MAJOR=%s\nDEV=0\nMINOR=%s\nPATCH=%s\n' "$major" "$minor" "$patch"
+          } > "$tmp"
+          cat "$tmp" > "$f"
+          rm -f "$tmp"
+        }
 
         rm -f "$RUNNER_TEMP/bump_tags.tsv"
         committed=false
@@ -86,9 +147,18 @@ runs:
 
             echo "::group::Bump $module"
 
-            from=$(./gradlew -q "$module:getVersion" | tail -n 1)
-
-            ./gradlew "$module:$task" --no-configuration-cache
+            version_file=""
+            if version_file=$(resolve_version_file "$module") \
+              && from="$(prop "$version_file" MAJOR).$(prop "$version_file" MINOR).$(prop "$version_file" PATCH)" \
+              && bump_file "$version_file" "$bump_type"; then
+              version="$(prop "$version_file" MAJOR).$(prop "$version_file" MINOR).$(prop "$version_file" PATCH)"
+            else
+              version_file=""
+              echo "::warning::Could not bump $module from its version file; falling back to Gradle (needs the setup action)"
+              from=$(./gradlew -q "$module:getVersion" | tail -n 1)
+              ./gradlew "$module:$task" --no-configuration-cache
+              version=$(./gradlew -q "$module:getVersion" | tail -n 1)
+            fi
 
             if git diff --quiet; then
               echo "No changes detected for $module"
@@ -96,9 +166,11 @@ runs:
               continue
             fi
 
-            version=$(./gradlew -q "$module:getVersion" | tail -n 1)
-
-            git add .
+            if [[ -n "$version_file" ]]; then
+              git add -- "$version_file"
+            else
+              git add .
+            fi
             git commit -m "Bump $module version to $version [skip ci]"
 
             # Tags are created in the push step, after the final rebase, so they
