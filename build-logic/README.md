@@ -321,7 +321,7 @@ Registered by `android-project-conventions` under the `dependencies` group:
 | Task | Description |
 |------|-------------|
 | `downloadGradleDependencies` | Downloads the latest `android-convention` archive into `build-logic/`, refreshing the convention plugins. |
-| `downloadGithubActions` | Downloads the shared [`android-github-actions`](https://github.com/raxden/android-github-actions) repo and replaces the host project's `.github/actions/` with the composite actions for its project type. See [Syncing GitHub Actions](#syncing-github-actions). |
+| `downloadGithubActions` | Downloads the shared [`android-github-actions`](https://github.com/raxden/android-github-actions) repo and replaces the host project's `.github/actions/` with the composite actions for its project type. **Obsolete for android-commons**, which uses the shared actions remotely (see [Syncing GitHub Actions](#syncing-github-actions)). |
 | `downloadCheckStyles` | Downloads the shared checkstyle config (`config/detekt`) from `android-convention` into the host project's `config/`. |
 | `downloadDependencies` | Runs `downloadGradleDependencies`, `downloadGithubActions` and `downloadCheckStyles` in one go. |
 
@@ -339,6 +339,14 @@ Registered by `android-project-conventions` under the `dependencies` group:
 > ```
 
 ### Syncing GitHub Actions
+
+> [!WARNING]
+> android-commons no longer copies the shared actions: its workflows reference them remotely with
+> `uses: raxden/android-github-actions/<action>@master`, and `raxden.projectType` was removed from
+> `gradle.properties`. Do not run `downloadGithubActions` here: without that property it syncs the
+> actions of every project type into `.github/actions/`. Changes merged in the shared repo reach
+> every repo on its next run, so test them with a draft PR whose `uses:` lines point to a branch of
+> `android-github-actions`. The description below applies to repos that still sync the actions.
 
 `downloadGithubActions` picks the shared composite actions by project type, read from the `raxden.projectType` Gradle property of the root project (usually in `gradle.properties`):
 
