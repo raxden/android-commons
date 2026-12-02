@@ -69,8 +69,7 @@ android-convention/
 │       ├── model/
 │       │   └── Versions.kt      # Type-safe version-catalog keys
 │       └── task/
-│           ├── DownloadGradleDependencies.kt # Refresh build-logic from remote
-│           └── DownloadGithubActions.kt      # Sync shared GitHub Actions
+│           └── DownloadGradleDependencies.kt # Refresh build-logic from remote
 ├── gradle/
 │   └── libraries.versions.toml  # Fallback version catalog
 └── settings.gradle.kts
@@ -275,7 +274,7 @@ Thin wrapper — applies `android-compose-library-conventions`. Use it for featu
 Root-project only. Configures:
 - Code coverage aggregation via [`rootcoverage`](https://github.com/NeoTech-Software/Android-Root-Coverage-Plugin) (HTML + XML reports, unit + Android test results), with sensible `excludes` for DI, generated, Compose and Android-framework classes
 - `project-report` plugin on all subprojects
-- Registers the [`downloadGradleDependencies`](#tasks), [`downloadGithubActions`](#tasks), [`downloadCheckStyles`](#tasks) and [`downloadDependencies`](#tasks) tasks
+- Registers the [`downloadGradleDependencies`](#tasks), [`downloadCheckStyles`](#tasks) and [`downloadDependencies`](#tasks) tasks
 
 > The build variant used by coverage is controlled by the `buildType` Gradle property (defaults to `debug`).
 >
@@ -321,13 +320,11 @@ Registered by `android-project-conventions` under the `dependencies` group:
 | Task | Description |
 |------|-------------|
 | `downloadGradleDependencies` | Downloads the latest `android-convention` archive into `build-logic/`, refreshing the convention plugins. |
-| `downloadGithubActions` | Downloads the shared [`android-github-actions`](https://github.com/raxden/android-github-actions) repo and replaces the host project's `.github/actions/` with the composite actions for its project type. **Obsolete for android-commons**, which uses the shared actions remotely (see [Syncing GitHub Actions](#syncing-github-actions)). |
 | `downloadCheckStyles` | Downloads the shared checkstyle config (`config/detekt`) from `android-convention` into the host project's `config/`. |
-| `downloadDependencies` | Runs `downloadGradleDependencies`, `downloadGithubActions` and `downloadCheckStyles` in one go. |
+| `downloadDependencies` | Runs `downloadGradleDependencies` and `downloadCheckStyles` in one go. |
 
 ```sh
 ./gradlew downloadGradleDependencies
-./gradlew downloadGithubActions
 ./gradlew downloadCheckStyles
 ./gradlew downloadDependencies   # all of the above
 ```
@@ -338,33 +335,9 @@ Registered by `android-project-conventions` under the `dependencies` group:
 > ./gradlew rootCoverageReport
 > ```
 
-### Syncing GitHub Actions
+### Shared GitHub Actions
 
-> [!WARNING]
-> android-commons no longer copies the shared actions: its workflows reference them remotely with
-> `uses: raxden/android-github-actions/<action>@master`, and `raxden.projectType` was removed from
-> `gradle.properties`. Do not run `downloadGithubActions` here: without that property it syncs the
-> actions of every project type into `.github/actions/`. Changes merged in the shared repo reach
-> every repo on its next run, so test them with a draft PR whose `uses:` lines point to a branch of
-> `android-github-actions`. The description below applies to repos that still sync the actions.
-
-`downloadGithubActions` picks the shared composite actions by project type, read from the `raxden.projectType` Gradle property of the root project (usually in `gradle.properties`):
-
-```properties
-raxden.projectType=app   # or: library
-```
-
-| Value | Synced folders of `android-github-actions` |
-|-------|--------------------------------------------|
-| `app` | `actions/common/*` + `actions/app/*` |
-| `library` | `actions/common/*` + `actions/library/*` |
-| _not set_ | `actions/common/*` + `actions/app/*` + `actions/library/*`, with a warning recommending to set it |
-
-Any other value fails the task with the list of valid values.
-
-- **What gets synced:** the host project's `.github/actions/` is deleted and refilled, flat, with the selected actions (`.github/actions/<name>/action.yml`). If the downloaded archive has no root `actions/` folder yet, the legacy `.github/actions/*` of the shared repo is used instead (the task logs it).
-- **What is never touched:** everything else under `.github/` — `workflows/`, `local-actions/`, `dependabot.yml`, etc. Keep repo-specific workflows and actions there.
-- **Safety:** the archive is downloaded and the selection staged in a temporary `.github_tmp/` folder; `.github/actions/` is only replaced once that succeeded. The task fails without changing anything if two selected folders contain an action with the same name or if no action is found. The temporary folder and the zip are always deleted.
+Workflows use the shared composite actions remotely via `uses: raxden/android-github-actions/<name>@master`. Nothing is copied into the host project, so changes to the shared actions reach all repos instantly.
 
 ---
 
