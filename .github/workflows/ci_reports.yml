@@ -38,10 +38,8 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - uses: actions/checkout@v7
-
       - name: Print workflow information
-        uses: ./.github/actions/info
+        uses: raxden/android-github-actions/info@master
 
   reports:
     name: Unit Tests and reports
@@ -51,17 +49,17 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: ./.github/actions/setup
+      - uses: raxden/android-github-actions/setup@master
 
       - name: Execute unit tests
-        uses: ./.github/actions/unit_tests
+        uses: raxden/android-github-actions/unit_tests@master
         with:
           build-type: ${{ env.BUILD_TYPE }}
           retention-days: ${{ env.RETENTION_DAYS }}
 
       # Same job as the tests: compiled classes and test outputs are reused
       - name: Generate JaCoCo reports and upload to codecov
-        uses: ./.github/actions/reports
+        uses: raxden/android-github-actions/reports@master
         with:
           token: ${{ secrets.CODECOV_TOKEN }}
           build-type: ${{ env.BUILD_TYPE }}

@@ -32,10 +32,8 @@ jobs:
     timeout-minutes: 5
 
     steps:
-      - uses: actions/checkout@v7
-
       - name: Print workflow information
-        uses: ./.github/actions/info
+        uses: raxden/android-github-actions/info@master
 
   checkstyle:
     name: Check code style
@@ -45,10 +43,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: ./.github/actions/setup
+      - uses: raxden/android-github-actions/setup@master
 
       - name: Run Detekt
-        uses: ./.github/actions/checkstyle
+        uses: raxden/android-github-actions/checkstyle@master
         with:
           retention-days: ${{ env.RETENTION_DAYS }}
 
@@ -60,14 +58,14 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      - uses: ./.github/actions/setup
+      - uses: raxden/android-github-actions/setup@master
 
       # Libraries only: assemble and test in a single Gradle invocation so the
       # modules are configured and compiled once. The unit_tests action appends
       # `gradle-args` to `./gradlew test<BuildType>UnitTest`, so the extra
       # assemble task rides along there (keeps its report upload and summary).
       - name: Assemble and execute unit tests
-        uses: ./.github/actions/unit_tests
+        uses: raxden/android-github-actions/unit_tests@master
         with:
           build-type: ${{ env.BUILD_TYPE }}
           gradle-args: assemble${{ env.BUILD_TYPE }} --configuration-cache
