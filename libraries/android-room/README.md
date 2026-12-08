@@ -1,27 +1,43 @@
-# Android Room Commons
+# Android Room
 
-A library with a set of useful classes to help developers work with Room persistence library.
+`commons-android-room` has `BaseDao`, a generic interface for Room DAOs.
 
-## Installation
+Back to the [root README](../../README.md).
+
+## Add it
 
 ```kotlin
 dependencies {
-    implementation("com.raxdenstudios:commons-android-room:{version}")
+    implementation(platform("com.raxdenstudios:commons-bom:<latest-version>"))
+    implementation("com.raxdenstudios:commons-android-room")
+    ksp("androidx.room:room-compiler:<room-version>")
 }
 ```
 
-## Features
+The library exposes `room-runtime` and `room-ktx` as `api` dependencies. You must add the Room compiler yourself. The library has no type converters.
 
-- `BaseDao<T>`: a generic DAO interface to extend from your own DAOs. It provides:
-  - `insert(type)` / `insert(types)`: insert with `OnConflictStrategy.REPLACE`, returning the row id(s).
-  - `insertIgnore(type)` / `insertIgnore(types)`: insert with `OnConflictStrategy.IGNORE`, returning the row id(s).
-  - `update(type)` / `update(types)`: update, returning the number of rows updated.
-  - `delete(type)` / `delete(types)`: delete, returning the number of rows deleted.
-  - `upsert(types)`: Room `@Upsert` for a list.
-  - `upsert(type)`: Room `@Upsert` for one entity. An existing row is updated in place (not deleted and re-inserted), so `ON DELETE CASCADE` children are kept.
+## BaseDao
 
-All methods are `suspend`. The module exposes `room-runtime` and `room-ktx` as `api` dependencies. It does not provide type converters. Consumers still need to add the Room compiler themselves, for example `ksp("androidx.room:room-compiler:{version}")`.
+`BaseDao<T>` is in `com.raxdenstudios.commons.android.room`. Extend it in your own DAO. All methods are `suspend`.
 
-## License
+| Method | What it does |
+|---|---|
+| `insert(type)` / `insert(types)` | Inserts. On conflict it replaces. Returns the row id or ids. |
+| `insertIgnore(type)` / `insertIgnore(types)` | Inserts. On conflict it keeps the old row. Returns the row id or ids. |
+| `update(type)` / `update(type: List)` | Updates. Returns the number of rows changed. |
+| `delete(type)` / `delete(type: List)` | Deletes. Returns the number of rows removed. |
+| `upsert(type)` / `upsert(types)` | Inserts or updates. Returns nothing. |
 
-See the [LICENSE](../../LICENSE.txt) file for details.
+`upsert` updates an existing row in place. Rows with `ON DELETE CASCADE` children keep them.
+
+```kotlin
+@Dao
+interface UserDao : BaseDao<UserEntity> {
+    @Query("SELECT * FROM users")
+    suspend fun getAll(): List<UserEntity>
+}
+```
+
+## See also
+
+- [Android](../android/README.md)

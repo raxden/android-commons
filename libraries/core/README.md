@@ -1,8 +1,10 @@
-# Core Commons
+# Core
 
-Kotlin and JVM helpers with no Android dependency: string, list and `Answer` utilities.
+`commons-core` has Kotlin and JVM helpers with no Android dependency. It has the `Answer` result type, string and number helpers, and hash functions.
 
-## Installation
+Back to the [root README](../../README.md).
+
+## Add it
 
 ```kotlin
 dependencies {
@@ -11,44 +13,111 @@ dependencies {
 }
 ```
 
-## Features
+See the root README for the repository setup.
 
-### Strings
+## Answer
 
-In `com.raxdenstudios.commons.core.ext`:
+`Answer<T, E>` is a result type. It is either `Answer.Success(value)` or `Answer.Failure(value)`. Both have `isSuccess` and `isFailure`.
 
-- `String.removeDiacritics()`: "Canción" becomes "Cancion".
-- `String.alphanumericOnly()`: keeps only ASCII letters and digits. It also drops non-ASCII letters, so call `removeDiacritics()` first.
-- `String.collapseWhitespace()`: trims and replaces runs of whitespace with one space.
-- `String.toFlagEmoji()`: the flag for an ISO 3166-1 alpha-2 code, e.g. `"es"`. Returns `""` for any other input.
-- `String.toDisplayCountry(locale)`: the country name for a region code, e.g. `"ES"` becomes `"Spain"` (or `"España"` in Spanish). Returns `null` for an invalid or blank code, or when the platform has no name for it.
-- `String.capitalized(locale)`: upper-cases the first character with the titlecase rules of `locale` and keeps the rest. Replaces the deprecated `capitalize`.
+The functions below are in `com.raxdenstudios.commons.core.ext`.
+
+| Function | What it does |
+|---|---|
+| `T.runCatching { }` | Runs the block. Returns `Success`, or `Failure` with the `Throwable`. |
+| `then { }` | Maps the success value. |
+| `thenFailure { }` | Maps the failure value. |
+| `flatMap { }` | Maps the success value to another `Answer`. |
+| `combine(other) { a, b -> }` | Joins two successes. The first failure wins. |
+| `onSuccess { }` / `onFailure { }` | Runs a side effect. Returns the same `Answer`. |
+| `fold(onSuccess, onFailure)` | Runs one of two callbacks. |
+| `getValueOrNull()` | The success value, or `null`. |
+| `getValueOrDefault(default)` | The success value, or `default`. |
+
+`runCatching` rethrows `CancellationException`. This keeps coroutine cancellation working.
+
+```kotlin
+val answer: Answer<Int, Throwable> = "42".runCatching { toInt() }
+
+answer
+    .then { number -> number * 2 }
+    .onFailure { error -> println(error.message) }
+    .getValueOrDefault(0)   // 84
+```
+
+## NetworkError
+
+`NetworkError<T>` is a sealed interface for network failures. Each case has `message` and `body`.
+
+- `Client` (with `code`): an HTTP 4xx answer.
+- `Server` (with `code`): an HTTP 5xx answer.
+- `Network`: the request did not reach the server.
+- `Unknown` (with an optional `code`): any other error.
+
+## DataMapper
+
+`DataMapper<E, T>` is an abstract class. Implement `transform(source: E): T`. You also get `transform(source: List<E>): List<T>`.
+
+```kotlin
+class UserMapper : DataMapper<UserDto, User>() {
+    override fun transform(source: UserDto) = User(name = source.name)
+}
+```
+
+## Strings
+
+All are in `com.raxdenstudios.commons.core.ext`.
+
+| Function | Result |
+|---|---|
+| `removeDiacritics()` | `"Canción"` becomes `"Cancion"`. |
+| `alphanumericOnly()` | Keeps ASCII letters and digits only. |
+| `collapseWhitespace()` | Trims and joins runs of spaces into one. |
+| `toFlagEmoji()` | Flag for a two-letter ISO code. Returns `""` for other input. |
+| `toDisplayCountry(locale)` | Country name, or `null` if the code is not valid. |
+| `capitalized(locale)` | Upper-cases the first character. |
+| `toDouble(locale)` | Parses a number written in the format of `locale`. Returns `0.0` if it fails. |
+| `toMD5()`, `toSHA256()`, `toSHA512()` | Hash as a hex string. |
+| `String?.orDefault(default)` | The value, or `default` (empty by default). |
+
+`String.EMPTY` is an empty string. `alphanumericOnly()` also drops non-ASCII letters, so call `removeDiacritics()` first.
 
 ```kotlin
 "Canción".removeDiacritics().alphanumericOnly()  // "Cancion"
-"fr".toFlagEmoji()                               // flag of France
-"ESP".toFlagEmoji()                              // "" (not a two-letter code)
 "ES".toDisplayCountry(Locale.US)                 // "Spain"
-"XX".toDisplayCountry(Locale.US)                 // null (no name for the code)
-"hola".capitalized()                             // "Hola"
+"1.234,5".toDouble(Locale.GERMANY)               // 1234.5
 ```
 
-### Lists
+## Numbers and booleans
 
-- `List<T>.filterByQuery(query, ignoreCase = true) { item -> text }`: keeps the items whose text contains `query`. A blank query returns the list unchanged.
+- `Int?.orDefault()`, `Long?.orDefault()`, `Double?.orDefault()`, `Float?.orDefault()`, `Short?.orDefault()`, `Byte?.orDefault()`: the value, or zero.
+- `Int.ZERO`, `Long.ZERO`, `Double.ZERO` (and the same for the other types): constants.
+- `Boolean?.orDefault(default = false)`.
+- `Double.toString(locale, minimumFractionDigits = 3, maximumFractionDigits = 3)`: formats the number for a locale.
+
+## Lists and types
+
+`List<T>.filterByQuery(query, ignoreCase = true) { item -> text }` keeps the items whose text contains `query`. A blank query returns the list unchanged.
+
+`Any` has helpers for safe casts: `castAs<T>()`, `requireAs<T>()`, `letAs<T> { }`, `runAs<T> { }`, `applyAs<T> { }` and `alsoAs<T> { }`.
+
+```kotlin
+val songs = allSongs.filterByQuery(query = searchText) { song -> song.title }
+```
 
 ## Removed in 6.0.0
 
-- `Random.generateStringWithSize`: use `kotlin.random.Random` with a character pool.
-- `Locale.displayLanguageName`: use `getDisplayLanguage(inLocale)`.
-- `Double.toCurrencyString`: use `NumberFormat.getCurrencyInstance`.
-- `List.replaceItem`: use `map`.
-- `List.removeItem`: use `filterNot`.
-- `String.ifEmptyThen`: use `ifEmpty { }`.
-- `String?.ifEmptyOrNullThen`: use `orEmpty().ifEmpty { }`.
-- `applyWhen` and `alsoWhen` (`AnyExtension`): use an `if` expression.
-- `Answer.flatMapFailure`: use a `when` expression over `Answer`.
+| Removed | Use instead |
+|---|---|
+| `Random.generateStringWithSize` | `kotlin.random.Random` with a character pool |
+| `Locale.displayLanguageName` | `getDisplayLanguage(inLocale)` |
+| `Double.toCurrencyString` | `NumberFormat.getCurrencyInstance` |
+| `List.replaceItem` | `map` |
+| `List.removeItem` | `filterNot` |
+| `String.ifEmptyThen`, `String?.ifEmptyOrNullThen` | `ifEmpty { }` |
+| `applyWhen`, `alsoWhen` | an `if` expression |
+| `Answer.flatMapFailure` | a `when` expression over `Answer` |
 
-## License
+## See also
 
-See the [LICENSE](../../LICENSE.txt) file for details.
+- [Coroutines](../coroutines/README.md): `Answer` helpers for suspend code.
+- [Network](../network/README.md): uses `NetworkError`.

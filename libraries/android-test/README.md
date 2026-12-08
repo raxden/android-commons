@@ -1,8 +1,10 @@
-# Android Test Commons
+# Android Test
 
-Helpers for instrumented and Espresso tests: a base test runner, and an OkHttp idling resource.
+`commons-android-test` has helpers for instrumented tests: a base test runner and an OkHttp idling resource.
 
-## Installation
+Back to the [root README](../../README.md).
+
+## Add it
 
 ```kotlin
 dependencies {
@@ -11,30 +13,38 @@ dependencies {
 }
 ```
 
-## Features
+## AppTestRunner
 
-### AppTestRunner
+`AppTestRunner` extends `AndroidJUnitRunner`. Subclass it to use a different `Application` in tests. Then set your class as `testInstrumentationRunner`.
 
-`AppTestRunner` extends `AndroidJUnitRunner`. Subclass it to swap the `Application` used by the tests, then set your subclass as `testInstrumentationRunner`.
+```kotlin
+class TestRunner : AppTestRunner() {
+    override fun newApplication(cl: ClassLoader?, className: String?, context: Context?): Application =
+        super.newApplication(cl, TestApplication::class.java.name, context)
+}
+```
 
-### OkHttp3IdlingResource
+## OkHttp3IdlingResource
 
-Espresso waits for OkHttp calls to finish before it checks the UI:
+Espresso waits for OkHttp calls to end before it checks the UI.
 
 ```kotlin
 val idlingResource = OkHttp3IdlingResource.create("api", okHttpClient)
 Espresso.registerIdlingResources(idlingResource)
 ```
 
-Creating it replaces the dispatcher's idle callback, so use one resource per client.
+`create` replaces the idle callback of the client dispatcher. Use one resource for each client.
 
 ## Removed in 6.0.0
 
-- `TestPage`: keep your own page object base class.
-- `RESTMockServerRule`: start `RESTMockServer` in your own rule.
-- `ViewMatchers`, `TextInputLayoutMatchers`, `RecyclerViewMatchers`, `SwipeRefreshLayoutMatchers`, `ProgressBarMatchers` and `TabLayoutMatchers`: keep your own copies.
-- The transitive `swiperefreshlayout`, RESTMock and MockWebServer dependencies: declare them in your own test modules.
+| Removed | What to do |
+|---|---|
+| `TestPage` | Keep your own page object base class. |
+| `RESTMockServerRule` | Start `RESTMockServer` in your own rule. |
+| `ViewMatchers`, `TextInputLayoutMatchers`, `RecyclerViewMatchers`, `SwipeRefreshLayoutMatchers`, `ProgressBarMatchers`, `TabLayoutMatchers` | Keep your own copies. |
+| Transitive `swiperefreshlayout`, RESTMock and MockWebServer dependencies | Declare them in your own test modules. |
 
-## License
+## See also
 
-See the [LICENSE](../../LICENSE.txt) file for details.
+- [Coroutines test](../coroutines-test/README.md)
+- [Network](../network/README.md)

@@ -1,9 +1,10 @@
-# Coroutines Test Module
+# Coroutines Test
 
-Testing utilities for coroutine-based code: main dispatcher rule, test doubles for the
-`commons-coroutines` providers and controllable `java.time.Clock` implementations.
+`commons-coroutines-test` has helpers to test coroutine code. It has a main dispatcher rule, test versions of the `commons-coroutines` providers and two controllable `java.time.Clock` classes.
 
-## 📦 Installation
+Back to the [root README](../../README.md).
+
+## Add it
 
 ```kotlin
 dependencies {
@@ -12,37 +13,32 @@ dependencies {
 }
 ```
 
-It exposes `kotlinx-coroutines-test`, Turbine, `androidx.arch.core:core-testing` and `commons-coroutines` as API
-dependencies.
+The library exposes `commons-coroutines`, JUnit 4, `kotlinx-coroutines-test` and Turbine as `api` dependencies.
 
-## 🚀 Usage
+## MainDispatcherRule
 
-### MainDispatcherRule
+A JUnit rule that sets `Dispatchers.Main` to a test dispatcher. The default is `UnconfinedTestDispatcher`.
 
 ```kotlin
 @get:Rule
 val mainDispatcherRule = MainDispatcherRule()
 ```
 
-### TestDispatcherProvider
+## TestDispatcherProvider
 
-Returns the same dispatcher for `main`, `io` and `default` (an `UnconfinedTestDispatcher` by default).
+A `DispatcherProvider` that returns one dispatcher for `main`, `io` and `default`. The default is `UnconfinedTestDispatcher`. Pass a `StandardTestDispatcher` to share the scheduler with `runTest`.
 
 ```kotlin
-val dispatchers = TestDispatcherProvider()
-val viewModel = MyViewModel(dispatchers = dispatchers)
-
-// Share the scheduler with runTest
 @Test
 fun test() = runTest {
     val dispatchers = TestDispatcherProvider(StandardTestDispatcher(testScheduler))
+    val viewModel = MyViewModel(dispatchers = dispatchers)
 }
 ```
 
-### TestCoroutineScopeProvider
+## TestCoroutineScopeProvider
 
-Returns the same scope for `main`, `io` and `default`. Typically used with `backgroundScope`, which is cancelled
-when the test ends:
+A `CoroutineScopeProvider` that returns one scope for `main`, `io` and `default`. Use it with `backgroundScope`. The test cancels that scope when it ends.
 
 ```kotlin
 @Test
@@ -51,9 +47,9 @@ fun test() = runTest {
 }
 ```
 
-### MutableClock
+## MutableClock
 
-A `java.time.Clock` moved by hand. Views created with `withZone` share the same instant.
+A `java.time.Clock` that you move by hand. It is in `com.raxdenstudios.commons.coroutines.test.time`. Clocks made with `withZone` share the same instant.
 
 ```kotlin
 val clock = MutableClock(initial = Instant.parse("2026-01-01T00:00:00Z"))
@@ -63,9 +59,9 @@ clock.advanceBy(Duration.ofSeconds(30))  // java.time.Duration
 clock.set(Instant.parse("2026-01-02T00:00:00Z"))
 ```
 
-### virtualClock
+## virtualClock
 
-A `java.time.Clock` driven by the virtual time of `runTest`: its instant is `origin + testScheduler.currentTime`.
+`TestScope.virtualClock(origin, zone)` returns a `Clock` that follows the virtual time of `runTest`. Its instant is `origin` plus `testScheduler.currentTime`.
 
 ```kotlin
 @Test
@@ -73,33 +69,11 @@ fun test() = runTest {
     val clock = virtualClock(origin = Instant.parse("2026-01-01T22:00:00Z"))
 
     advanceTimeBy(1.hours)
-    // clock.instant() == 2026-01-01T23:00:00Z
+    // clock.instant() is 2026-01-01T23:00:00Z
 }
 ```
 
-## 📖 API Reference
+## See also
 
-```kotlin
-class MainDispatcherRule(val testDispatcher: TestDispatcher = UnconfinedTestDispatcher()) : TestWatcher
-
-class TestDispatcherProvider(
-    val dispatcher: CoroutineDispatcher = UnconfinedTestDispatcher()
-) : DispatcherProvider
-
-class TestCoroutineScopeProvider(val scope: CoroutineScope) : CoroutineScopeProvider
-
-// com.raxdenstudios.commons.coroutines.test.time
-class MutableClock(
-    initial: Instant = Instant.EPOCH,
-    zone: ZoneId = ZoneOffset.UTC
-) : Clock {
-    fun advanceBy(duration: java.time.Duration)
-    fun advanceBy(duration: kotlin.time.Duration)
-    fun set(instant: Instant)
-}
-
-fun TestScope.virtualClock(
-    origin: Instant = Instant.EPOCH,
-    zone: ZoneId = ZoneOffset.UTC
-): Clock
-```
+- [Coroutines](../coroutines/README.md)
+- [Android](../android/docs/lifecycle-and-background.md): `MonotonicClock`.

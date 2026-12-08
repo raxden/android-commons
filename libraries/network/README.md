@@ -1,8 +1,10 @@
-# Network Module
+# Network
 
-Network utilities and OkHttp interceptors for modern Android networking.
+`commons-network` has OkHttp interceptors, a factory that builds an `OkHttpClient`, and helpers that turn Retrofit responses into `Answer`.
 
-## 📦 Installation
+Back to the [root README](../../README.md).
+
+## Add it
 
 ```kotlin
 dependencies {
@@ -11,57 +13,11 @@ dependencies {
 }
 ```
 
-## 🚀 Usage
+The library exposes `commons-core`, OkHttp, the OkHttp logging interceptor, Retrofit, Retrofit Gson, Gson and the network response adapter as `api` dependencies.
 
-### OkHttp Interceptors
+## HttpClientFactory
 
-#### Auth Token Interceptor
-
-```kotlin
-val okHttpClient = OkHttpClient.Builder()
-    .addInterceptor(AuthTokenInterceptor { 
-        getAuthToken() // Your token provider
-    })
-    .build()
-```
-
-#### Retry Interceptor
-
-```kotlin
-val okHttpClient = OkHttpClient.Builder()
-    .addInterceptor(RetryInterceptor(
-        maxRetries = 3,
-        delayMillis = 1000L
-    ))
-    .build()
-
-// With custom retry predicate
-val retryInterceptor = RetryInterceptor(
-    maxRetries = 3,
-    shouldRetry = { response ->
-        response.code == 503 || response.code == 429
-    }
-)
-```
-
-### Complete Setup Example
-
-```kotlin
-val okHttpClient = OkHttpClient.Builder()
-    .addInterceptor(AuthTokenInterceptor { tokenProvider.getToken() })
-    .addInterceptor(RetryInterceptor(maxRetries = 3))
-    .build()
-
-val retrofit = Retrofit.Builder()
-    .baseUrl("https://api.example.com")
-    .client(okHttpClient)
-    .addConverterFactory(GsonConverterFactory.create())
-    .build()
-```
-
-### HttpClientFactory
-
-`HttpClientFactory` builds an `OkHttpClient`. `DefaultHttpClientFactory` takes the optional interceptors and timeouts:
+`HttpClientFactory.create()` builds an `OkHttpClient`. `DefaultHttpClientFactory` takes optional interceptors, a cache and timeouts. A second `create(sslSocketFactory, x509TrustManager)` sets custom TLS, for example certificate pinning.
 
 ```kotlin
 val factory: HttpClientFactory = DefaultHttpClientFactory(
@@ -73,66 +29,73 @@ val factory: HttpClientFactory = DefaultHttpClientFactory(
 val client: OkHttpClient = factory.create()
 ```
 
-Each `create()` call builds a new client, so create it once and reuse it. Application interceptors run in this order: `interceptors` (list order), `retryInterceptor`, `httpLoggingInterceptor`, `cacheOfflineInterceptor`. Network interceptors run after that, in this order: `cacheNetworkInterceptor`, `cacheLoggerInterceptor`, then `networkInterceptors`. Null parameters are skipped.
+Each call to `create()` builds a new client. Create it once and reuse it.
 
-## 📋 Available Interceptors
+Application interceptors run in this order: `interceptors`, `retryInterceptor`, `httpLoggingInterceptor`, `cacheOfflineInterceptor`. Network interceptors run after them: `cacheNetworkInterceptor`, `cacheLoggerInterceptor`, then `networkInterceptors`. A `null` parameter is skipped.
 
-| Interceptor | Description |
-|-------------|-------------|
-| `AuthTokenInterceptor` | Adds Authorization header with token |
-| `RetryInterceptor` | Retries failed requests with configurable strategy |
+Default timeouts: 35 seconds for read and write, 15 seconds for connect.
 
-## ✨ Features
+## Interceptors
 
-- ✅ Production-ready OkHttp interceptors
-- ✅ Automatic retry with exponential backoff
-- ✅ Token-based authentication
-- ✅ Comprehensive unit tests
+They are in `com.raxdenstudios.commons.network.interceptor`.
 
-## 📖 API Reference
-
-### AuthTokenInterceptor
-
-```kotlin
-AuthTokenInterceptor(tokenProvider: () -> String?)
-```
+| Interceptor | What it does |
+|---|---|
+| `AuthTokenInterceptor(tokenProvider)` | Adds `Authorization: Bearer <token>`. It adds nothing if the token is `null`. |
+| `RetryInterceptor(...)` | Retries failed calls with a growing delay. |
+| `CacheOfflineInterceptor(cacheControl, isNetworkAvailable)` | Uses stale cache when there is no network. |
+| `CacheNetworkInterceptor(cacheControl)` | Sets `Cache-Control` on network responses. |
+| `CacheLoggerInterceptor(printMessage)` | Prints if a response came from the network or the cache. |
 
 ### RetryInterceptor
 
 ```kotlin
 RetryInterceptor(
-    maxRetries: Int = 3,             // total attempts, at least one
-    initialDelayMs: Long = 1000L,    // doubled after each failed attempt
-    shouldRetry: (Response) -> Boolean = { it.code == 408 || it.code == 429 || it.code in 500..599 },
-    retryNonIdempotent: Boolean = false, // by default only GET, HEAD, OPTIONS, PUT and DELETE are retried
+    maxRetries = 3,          // total attempts, at least one
+    initialDelayMs = 1000L,  // doubled after each failed attempt
+    shouldRetry = { response -> response.code == 503 },
+    retryNonIdempotent = false,
 )
 ```
 
-Retrying stops when the call is cancelled. When no attempt is left, the last response is returned
-as is, or the last `IOException` is rethrown.
+- By default it retries `408`, `429` and `5xx` responses, and `IOException`.
+- By default it retries only `GET`, `HEAD`, `OPTIONS`, `PUT` and `DELETE`.
+- The delay is capped at 60 seconds. A `Retry-After` header (in seconds) on `429` or `503` sets the delay.
+- It stops when the call is cancelled.
+- Shortcuts: `RetryInterceptor.default`, `withMaxRetries(n)` and `withDelay(ms)`.
 
-## 💡 Best Practices
+### Cache interceptors
 
-### Interceptor Order
+- `CacheOfflineInterceptor.default(isNetworkAvailable)` allows stale cache for 7 days. `withMaxStale(days, isNetworkAvailable)` sets the days.
+- `CacheNetworkInterceptor.default` caches for 5 seconds. `withMaxAge(seconds)` sets the time.
+
+## Retrofit responses to Answer
+
+In `com.raxdenstudios.commons.network.ext`, `toAnswer(errorMessage)` returns `Answer<S, NetworkError<E>>`.
+
+| Source | Result |
+|---|---|
+| `Response<S>`, 2xx or 3xx with a body | `Answer.Success(body)` |
+| `Response<S>`, 4xx | `Failure(NetworkError.Client)` |
+| `Response<S>`, 5xx | `Failure(NetworkError.Server)` |
+| Success code with no body | `Failure(NetworkError.Unknown)` |
+| `Response<Unit>` with 204 or 205 | `Answer.Success(Unit)` |
+| `NetworkResponse<S, E>` | `Success`, `Server`, `Network` or `Unknown` as matches |
 
 ```kotlin
-OkHttpClient.Builder()
-    .addInterceptor(AuthTokenInterceptor(...))       // 1. Add auth
-    .addInterceptor(RetryInterceptor(...))           // 2. Retry if needed
-    .build()
-```
-
-## 🧪 Testing
-
-All interceptors include comprehensive unit tests.
-
-```bash
-./gradlew :libraries:network:testDebugUnitTest
+val answer: Answer<User, NetworkError<User>> = api.getUser(id).toAnswer(errorMessage = "Cannot load user")
 ```
 
 ## Removed in 2.0.0
 
-- `HeadersInterceptor`: implement a project-owned OkHttp `Interceptor` that adds the headers.
-- `ErrorResponseInterceptor` and the exception types `HttpException`, `UnauthorizedException`, `ForbiddenException`, `NotFoundException`, `ServerException`: implement a project-owned OkHttp `Interceptor` that maps HTTP status codes to your own exceptions.
-- `NetworkMonitorInterceptor` and `NoNetworkException`: implement a project-owned OkHttp `Interceptor` that checks connectivity.
-- `RequestTimingInterceptor`: implement a project-owned OkHttp `Interceptor` that measures the request duration.
+These classes were removed. Write your own OkHttp `Interceptor` instead.
+
+- `HeadersInterceptor`
+- `ErrorResponseInterceptor`, `HttpException`, `UnauthorizedException`, `ForbiddenException`, `NotFoundException`, `ServerException`
+- `NetworkMonitorInterceptor`, `NoNetworkException`
+- `RequestTimingInterceptor`
+
+## See also
+
+- [Core](../core/README.md): `Answer` and `NetworkError`.
+- [Android test](../android-test/README.md): `OkHttp3IdlingResource`.

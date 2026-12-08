@@ -1,8 +1,10 @@
-# Time Commons
+# Time
 
-`java.time` extensions for epoch conversion and time formatting. No initialisation is needed.
+`commons-time` has `java.time` extensions to convert epoch values, parse dates and format time. It needs no setup.
 
-## Installation
+Back to the [root README](../../README.md).
+
+## Add it
 
 ```kotlin
 dependencies {
@@ -11,36 +13,55 @@ dependencies {
 }
 ```
 
-## Features
+The functions are in `com.raxdenstudios.commons.time.ext`.
 
-### Epoch conversion
+## Epoch conversion
 
-- `LocalDate.toMilliseconds(timeZone)` and `toSeconds(timeZone)`: the start of the day in the zone.
-- `LocalDateTime.toMilliseconds(timeZone)` and `toSeconds(timeZone)`: the date-time in the zone.
+| Function | Result |
+|---|---|
+| `LocalDate.toMilliseconds(timeZone)` | Start of the day, in epoch milliseconds. |
+| `LocalDate.toSeconds(timeZone)` | Start of the day, in epoch seconds. |
+| `LocalDateTime.toMilliseconds(timeZone)` | The date-time, in epoch milliseconds. |
+| `LocalDateTime.toSeconds(timeZone)` | The date-time, in epoch seconds. |
+| `Long.toLocalDate(timeZone)` | Epoch milliseconds to `LocalDate`. |
+| `Long.toLocalDateTime(timeZone)` | Epoch milliseconds to `LocalDateTime`. |
 
-### Formatting
+The default time zone is `TimeZone.getDefault()`.
 
-- `LocalDateTime.toHourMinutes()`: 24-hour `HH:mm`, e.g. `"09:05"`.
-- `LocalTime.toShortText(locale)`: localized short time, e.g. `"09:05"` in en-GB or `"9:05 AM"` in en-US.
-- `DayOfWeek.shortName(locale)` and `DayOfWeek.narrowName(locale)`: abbreviated and narrowest day names, e.g. `"Mon"` and `"M"` in English.
+## Parsing
 
-- `Duration.toClockText(padMinutes = true)` (`kotlin.time.Duration`): elapsed time as `mm:ss` below one hour and `h:mm:ss` from one hour. Whole seconds are kept (truncated), negative durations show as `00:00`, and digits are always ASCII (`Locale.ROOT`), whatever the device locale. From one hour the format switches to `h:mm:ss`, so 90 minutes is `1:30:00`, not `90:00`. With `padMinutes = false` the leading zero of minutes below one hour is dropped (`"1:35"`, `"0:05"`); hours are unchanged.
+`String.toLocalDate(vararg patterns: String)` tries each pattern in order. It returns the first match, or `null`. It never throws. The parser is strict, so `"31/02/2024"` returns `null`.
+
+`String.toLocalDate(vararg formatters: DateTimeFormatter)` does the same with ready-made formatters.
+
+## Formatting
+
+| Function | Example |
+|---|---|
+| `LocalDateTime.toHourMinutes()` | `"09:05"` |
+| `LocalTime.toShortText(locale)` | `"9:05 AM"` in en-US |
+| `DayOfWeek.shortName(locale)` | `"Mon"` |
+| `DayOfWeek.narrowName(locale)` | `"M"` |
+| `Duration.toClockText(padMinutes = true)` | `"01:35"` |
+
+`Duration` here is `kotlin.time.Duration`. `toClockText` shows `mm:ss` below one hour and `h:mm:ss` from one hour. Negative values show as `00:00`. Digits are always ASCII.
 
 ```kotlin
-LocalDateTime.of(2024, 3, 15, 9, 5).toHourMinutes()            // "09:05"
-LocalTime.of(9, 5).toShortText(Locale.US)                      // "9:05 AM"
-DayOfWeek.MONDAY.shortName(Locale.US)                          // "Mon"
-95.seconds.toClockText()                                       // "01:35"
-95.seconds.toClockText(padMinutes = false)                     // "1:35"
-(1.hours + 2.minutes + 3.seconds).toClockText()                // "1:02:03"
+LocalDateTime.of(2024, 3, 15, 9, 5).toHourMinutes()   // "09:05"
+"15/03/2024".toLocalDate("dd/MM/yyyy")                // 2024-03-15
+95.seconds.toClockText(padMinutes = false)            // "1:35"
+(1.hours + 2.minutes + 3.seconds).toClockText()       // "1:02:03"
 ```
 
 ## Removed in 2.0.0
 
-- `LocalDate.isToday()`: compare with `LocalDate.now()`.
-- `LocalDate.toFormat()` and `LocalDateTime.toFormat()`: use `format` with `DateTimeFormatter.ofPattern`.
-- `LocalDate.toLocalizedString()`: use `format` with `DateTimeFormatter.ofLocalizedDate`.
+| Removed | Use instead |
+|---|---|
+| `LocalDate.isToday()` | Compare with `LocalDate.now()`. |
+| `LocalDate.toFormat()`, `LocalDateTime.toFormat()` | `format` with `DateTimeFormatter.ofPattern`. |
+| `LocalDate.toLocalizedString()` | `format` with `DateTimeFormatter.ofLocalizedDate`. |
 
-## License
+## See also
 
-See the [LICENSE](../../LICENSE.txt) file for details.
+- [Core](../core/README.md): string and number helpers.
+- [Coroutines test](../coroutines-test/README.md): clocks for tests.
