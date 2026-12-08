@@ -1,169 +1,76 @@
-# Pagination Module
+# Pagination
 
-Base pagination framework for Android. `Pagination<T>` (this module) keeps the loaded pages, the
-state and the `PageResult` mapping. `CoPagination<T>` (module `commons-pagination-co`) is its
-coroutines implementation and the class you instantiate.
+`commons-pagination` is the base of the pagination framework. `Pagination<T>` keeps the loaded pages and the state, and maps each request to a `PageResult`. It does not load anything itself. Use [Pagination Coroutines](../pagination-co/README.md) to run requests.
 
-## Installation
+Back to the [root README](../../README.md).
+
+## Add it
 
 ```kotlin
 dependencies {
     implementation(platform("com.raxdenstudios:commons-bom:<latest-version>"))
     implementation("com.raxdenstudios:commons-pagination")
-
-    // Coroutines implementation (CoPagination)
-    implementation("com.raxdenstudios:commons-pagination-co")
+    implementation("com.raxdenstudios:commons-pagination-co") // the class you create
 }
 ```
 
-## Usage
+## Config
 
-`CoPagination` runs each page request in the `CoroutineScope` you provide and reports progress through
-`pageResponse` as `PageResult` values. `requestFirstPage` and `requestPage` are ignored while a request is
-loading; only `requestPreviousPage` cancels the in-flight request before starting its own.
+`Pagination.Config` has three values.
 
-```kotlin
-class ItemsViewModel(
-    private val repository: ItemsRepository,
-) : ViewModel() {
+| Value | Meaning | Default |
+|---|---|---|
+| `initialPage` | The first `Page`. | `Page(0)` |
+| `pageSize` | A `PageSize`. It must be greater than 0. | `PageSize(10)` |
+| `prefetchDistance` | How many items before the end of the list a new page loads. | `2` |
 
-    private val pagination = CoPagination<Item>(
-        config = Pagination.Config.default,
-        coroutineScope = viewModelScope,
-    )
-
-    fun onFirstLoad() {
-        pagination.requestFirstPage(
-            pageRequest = ::loadPage,
-            pageResponse = ::onPageResult,
-        )
-    }
-
-    fun onScrolled(lastVisibleIndex: Int) {
-        pagination.requestPage(
-            pageIndex = PageIndex(lastVisibleIndex),
-            pageRequest = ::loadPage,
-            pageResponse = ::onPageResult,
-        )
-    }
-
-    fun onRefresh() {
-        pagination.cancelCurrentRequest()
-        pagination.clear()
-        onFirstLoad()
-    }
-
-    private suspend fun loadPage(page: Page, pageSize: PageSize): PageList<Item> =
-        PageList(items = repository.getItems(page.value, pageSize.value), page = page)
-
-    private fun onPageResult(result: PageResult<Item>) {
-        when (result) {
-            PageResult.Loading -> showLoading()
-            is PageResult.Content -> showItems(result.items) // all items loaded so far
-            is PageResult.Error -> showError(result.throwable)
-            PageResult.NoResults -> showEmpty()
-            PageResult.NoMoreResults -> Unit
-        }
-    }
-}
-```
-
-### Operations
-
-| Method | Description |
-|---|---|
-| `requestFirstPage(pageRequest, pageResponse)` | Loads the first page (same as `requestPage(PageIndex.first, ...)`). It is a no-op once pages are loaded, unless `clear()` was called first. |
-| `requestPage(pageIndex, pageRequest, pageResponse)` | Takes the index of the last visible item. Only fires a request when the end of the loaded list is within `Config.prefetchDistance`, and returns early while another request is loading. |
-| `requestPreviousPage(pageRequest, pageResponse)` | Loads the page before the current one, cancelling the in-flight request. Does nothing on the initial page. |
-| `cancelCurrentRequest()` | Cancels the in-flight request and leaves the loading state so the next request is not ignored. |
-| `clear()` | Resets the loaded history, the current page and the state (for example on pull-to-refresh). It does not cancel an in-flight request: call `cancelCurrentRequest()` first. |
-| `getCurrentPage()` / `getItemsByPage(page)` | Reads the current page and the items loaded for a page. |
-
-There is no `requestNextPage`: call `requestPage` with the index of the last visible item and the
-pagination decides when the next page is needed.
-
-### Feeding `requestPage` from a list
-
-`requestPage` needs the index of the last visible item. Compute it from your list state and call
-`requestPage` on every scroll change.
+`Pagination.Config.default` uses these defaults. `Pagination` also has an optional `logger` that receives the prefetch decisions.
 
 ```kotlin
-// Compose LazyColumn
-val lazyListState = rememberLazyListState()
-
-LaunchedEffect(lazyListState) {
-    snapshotFlow {
-        (lazyListState.firstVisibleItemIndex + lazyListState.layoutInfo.visibleItemsInfo.size - 1)
-            .coerceAtLeast(0)
-    }.collect { lastVisibleIndex -> viewModel.onScrolled(lastVisibleIndex) }
-}
-```
-
-```kotlin
-// RecyclerView
-recyclerView.addOnScrollListener(object : RecyclerView.OnScrollListener() {
-    override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
-        val layoutManager = recyclerView.layoutManager as LinearLayoutManager
-        val lastVisibleIndex = (layoutManager.findFirstVisibleItemPosition() + layoutManager.childCount - 1)
-            .coerceAtLeast(0)
-        viewModel.onScrolled(lastVisibleIndex)
-    }
-})
-```
-
-## Configuration
-
-```kotlin
-val pagination = CoPagination<Item>(
-    config = Pagination.Config(
-        initialPage = Page(0),
-        pageSize = PageSize(20),
-        prefetchDistance = 5,
-    ),
-    coroutineScope = viewModelScope,
+val config = Pagination.Config(
+    initialPage = Page(0),
+    pageSize = PageSize(20),
+    prefetchDistance = 5,
 )
 ```
 
-`Pagination.Config.default` is `Page(0)`, `PageSize(10)` and `prefetchDistance = 2`. `PageSize` must be
-greater than 0. An optional `logger` lambda receives the prefetch decisions.
+## Models
 
-## Page results
+They are in `com.raxdenstudios.commons.pagination.model`.
 
-```kotlin
-sealed class PageResult<out T> {
-    data object Loading : PageResult<Nothing>()
-    data class Content<T>(val items: List<T>) : PageResult<T>()
-    data class Error(val throwable: Throwable) : PageResult<Nothing>()
-    data object NoResults : PageResult<Nothing>()
-    data object NoMoreResults : PageResult<Nothing>()
-}
-```
+| Model | What it is |
+|---|---|
+| `Page(value)` | A page number. |
+| `PageSize(value)` | The number of items per page. |
+| `PageIndex(value)` | The index of an item in the list. `PageIndex.first` is index 0. |
+| `PageList(items, page)` | The items of one page. It has `totalItems` and `map { }`. |
+| `PageResult` | The result sent to your callback. See below. |
 
-- `Loading`: a request started.
-- `Content`: every item loaded so far, ordered by page (not only the last page).
-- `Error`: the request failed. The state becomes not-empty when items were already loaded, otherwise empty, so the next `requestPage` can retry.
-- `NoResults`: the first page returned no items.
-- `NoMoreResults`: the last loaded page had fewer items than `PageSize`; further `requestPage` calls only
-  repeat this result.
+## PageResult
 
-## Page request
+| Case | Meaning |
+|---|---|
+| `Loading` | A request started. |
+| `Content(items)` | All items loaded so far, ordered by page. |
+| `Error(throwable)` | The request failed. The next `requestPage` can try again. |
+| `NoResults` | The first page has no items. |
+| `NoMoreResults` | The last page had fewer items than `PageSize`. |
 
-`pageRequest` receives the `Page` and `PageSize` to load and returns a `PageList`:
+## Shared methods
 
-```kotlin
-suspend fun loadPage(page: Page, pageSize: PageSize): PageList<Item> {
-    val response = api.getItems(page = page.value, limit = pageSize.value)
-    return PageList(items = response.items, page = page)
-}
-```
+These methods are on `Pagination<T>`.
+
+| Method | What it does |
+|---|---|
+| `getCurrentPage()` | The current `Page`. |
+| `getItemsByPage(page)` | The items loaded for a page. |
+| `clear()` | Clears the loaded pages and the state. Use it on pull-to-refresh. It does not cancel a running request. |
 
 ## Removed in 6.0.0
 
-- `LinearLayoutManager.toPageIndex()`, `LazyListState.toPageIndex()` and `LazyGridState.toPageIndex()`: compute the last visible item index and wrap it in `PageIndex` directly, as in the examples above.
+`LinearLayoutManager.toPageIndex()`, `LazyListState.toPageIndex()` and `LazyGridState.toPageIndex()` were removed. Compute the last visible item index and wrap it in `PageIndex`. See the examples in [Pagination Coroutines](../pagination-co/README.md).
 
-## Testing
+## See also
 
-```bash
-./gradlew :libraries:pagination:testDebugUnitTest
-./gradlew :libraries:pagination-co:testDebugUnitTest
-```
+- [Pagination Coroutines](../pagination-co/README.md)
+- [Coroutines](../coroutines/README.md)

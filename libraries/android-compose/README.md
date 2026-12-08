@@ -1,55 +1,43 @@
-# Android Compose Commons
+# Android Compose
 
-A library with Jetpack Compose helpers: UI resource models, lifecycle observation, `Modifier` and `PaddingValues` extensions, a multi preview annotation and coroutine helpers for callbacks.
+`commons-android-compose` has Jetpack Compose helpers: models for text and images, lifecycle observation, `Modifier` and `PaddingValues` extensions, screen orientation lock and a preview annotation.
 
-## Installation
+Back to the [root README](../../README.md).
+
+## Add it
 
 ```kotlin
 dependencies {
-    implementation("com.raxdenstudios:commons-android-compose:{version}")
+    implementation(platform("com.raxdenstudios:commons-bom:<latest-version>"))
+    implementation("com.raxdenstudios:commons-android-compose")
 }
 ```
 
-The module exposes `commons-core`, the Compose BOM, `material3`, `ui`, `ui-tooling-preview` and `lifecycle-runtime-compose` as `api` dependencies.
+The library exposes the Compose BOM, `runtime`, `ui`, `foundation`, `ui-tooling-preview` and `lifecycle-runtime-compose` as `api` dependencies. It uses `commons-core` internally and does not expose it. It does not expose `material3` or `commons-android`. Add them yourself if you need them.
 
-> **Migration note:** this module used to depend on `commons-android`. It now depends on `commons-core` only.
-> If your code uses APIs from `commons-android` through this module (for example `ActivityHolder` or the
-> helpers in `com.raxdenstudios.commons.android.ext`), declare it explicitly:
->
-> ```kotlin
-> dependencies {
->     implementation("com.raxdenstudios:commons-android-compose:{version}")
->     implementation("com.raxdenstudios:commons-android:{version}")
-> }
-> ```
+## StringResource
 
-## Features
-
-### StringResource
-
-`com.raxdenstudios.commons.android.compose.model.StringResource` describes display text without resolving it until composition.
+`StringResource` (in `...compose.model`) describes text without resolving it. You resolve it in a composable with `toText()`.
 
 - `StringResource.ResourceId(resourceId, params)`: a string resource with optional format arguments.
-- `StringResource.PlainText(value)`: runtime text.
+- `StringResource.PlainText(value)`: text from code.
 - `StringResource.Empty`: no text.
-- `toText()`: `@Composable` that resolves it to a `String`.
 
 ```kotlin
 val title: StringResource = StringResource.ResourceId(R.string.greeting, listOf("Ana"))
 Text(text = title.toText())
 ```
 
-### ImageResource
+## ImageResource
 
-`com.raxdenstudios.commons.android.compose.model.ImageResource` wraps an image source.
+`ImageResource` (in `...compose.model`) wraps an image source. `toPainter()` is a composable that returns a `Painter`.
 
 - `ImageResource.Drawable(image)`: a `@DrawableRes` id.
 - `ImageResource.Vector(image)`: an `ImageVector`.
-- `toPainter()`: `@Composable` that returns the `Painter`.
 
-### ComposableLifecycle
+## ComposableLifecycle
 
-`com.raxdenstudios.commons.android.compose.ComposableLifecycle(observer, lifeCycleOwner)` registers a `LifecycleEventObserver` on the `LocalLifecycleOwner` (or the given owner) and removes it when it leaves the composition.
+`ComposableLifecycle(observer, lifeCycleOwner)` adds a `LifecycleEventObserver` to the lifecycle owner. It removes the observer when the composable leaves the composition.
 
 ```kotlin
 ComposableLifecycle(
@@ -59,47 +47,48 @@ ComposableLifecycle(
 )
 ```
 
-### Modifier extensions
+## LockScreenOrientation
 
-In `com.raxdenstudios.commons.android.compose.ext`:
-
-- `Modifier.mirror()`: flips the content horizontally.
-- `Modifier.aspectRatio11()`, `aspectRatio43()`, `aspectRatio169()`, `aspectRatio23()`: fixed aspect ratios (1:1, 4:3, 16:9, 2:3).
-
-### PaddingValues extensions
-
-In `com.raxdenstudios.commons.android.compose.ext`:
-
-- `PaddingValues.copy(start, top, end, bottom)`: `@Composable` copy that overrides only the given sides. Outside composition, pass a `LayoutDirection` to the overload that takes it.
-- `PaddingValues + PaddingValues`: sums two paddings side by side.
-- `PaddingValues.coerceBottomAtLeast(other)`: keeps start, top and end, and takes the larger bottom instead of the sum. Use it when both paddings already include the navigation bar inset (e.g. a pushed screen and a host scaffold's bottom bar), so the inset is not counted twice. Also available as `coerceBottomAtLeast(layoutDirection, other)` outside composition.
-
-### LockScreenOrientation
-
-`com.raxdenstudios.commons.android.compose.LockScreenOrientation(orientation)` locks the host activity to a `ScreenOrientation` while the composable is composed, and restores the previous orientation when it leaves. `ScreenOrientation` has `Unspecified`, `Portrait` and `Landscape`.
+`LockScreenOrientation(orientation)` locks the activity while the composable is in the composition. It restores the old orientation when it leaves. `ScreenOrientation` has `Unspecified`, `Portrait` and `Landscape`. Without an activity (for example in a preview), nothing changes.
 
 ```kotlin
 @Composable
 fun VideoScreen() {
     LockScreenOrientation(orientation = ScreenOrientation.Landscape)
-    // ...
 }
 ```
 
-If no activity is found in the context (for example in a preview), nothing changes.
+## Modifier
 
-### PreviewDevices
+In `com.raxdenstudios.commons.android.compose.ext`:
 
-`com.raxdenstudios.commons.android.compose.preview.PreviewDevices` is a multi preview annotation that renders a composable in light and dark phone previews.
+- `Modifier.mirror()`: flips the content horizontally.
+- `Modifier.aspectRatio11()`, `aspectRatio43()`, `aspectRatio169()`, `aspectRatio23()`: fixed ratios 1:1, 4:3, 16:9 and 2:3.
 
-## Renamed in 5.0.0
+## PaddingValues
 
-- `DevicePreviews` is now `PreviewDevices` (multi preview annotations must start with `Preview`): rename the annotation and its import in your code. No deprecated alias is kept.
+In the same package:
 
-## Removed in 2.0.0
+- `PaddingValues.copy(start, top, end, bottom)`: a composable copy that changes only the sides you give. Outside composition, use the overload with a `LayoutDirection`.
+- `PaddingValues + PaddingValues`: adds the two paddings side by side.
+- `PaddingValues.coerceBottomAtLeast(other)`: keeps start, top and end. The bottom is the larger of the two, not the sum. Use it when both paddings already include the navigation bar inset.
 
-- `runAsync` and both `consumeAsync` overloads: use `rememberCoroutineScope` and `launch` directly.
+## PreviewDevices
 
-## License
+`PreviewDevices` (in `...compose.preview`) is a multi preview annotation. It shows a composable in light and dark phone previews.
 
-See the [LICENSE](../../LICENSE.txt) file for details.
+```kotlin
+@PreviewDevices
+@Composable
+private fun GreetingPreview() { Greeting() }
+```
+
+## Changes
+
+- 5.0.0: `DevicePreviews` was renamed to `PreviewDevices`. No alias is kept.
+- 2.0.0: `runAsync` and `consumeAsync` were removed. Use `rememberCoroutineScope` and `launch`.
+
+## See also
+
+- [Android](../android/README.md)
+- [Core](../core/README.md)
