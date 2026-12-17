@@ -34,6 +34,8 @@ The bump comes from the pull request title.
 | `[Feature]` | minor |
 | Anything else | patch |
 
+The case of the tag does not matter (`[feature]` works too). The whole word `major` or `minor` anywhere in the title also sets that bump (for example `[Fix] Minor: x`). `[Major]` is checked first, then `[Feature]`. The same rule is used by the `publishDryRun` job of `ci.yml`.
+
 Each module keeps its version in `version.properties`. The BOM has its own version.
 
 ## Run a release by hand
