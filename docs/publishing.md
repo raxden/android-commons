@@ -16,7 +16,7 @@ A published version never changes. To fix an artifact, publish a new version.
 
 A release runs in `ci_publish.yml` on each merge to `master` that changes library modules. The modules and the BOM are released together.
 
-1. Detekt, build and unit tests run for the changed modules.
+1. Detekt and unit tests run at the same time for the changed modules. The release job waits for both.
 2. The workflow bumps the version of each changed module and of the BOM. It does this locally.
 3. It builds and signs the artifacts. It uploads them to R2, with the BOM last. It then rebuilds `maven-metadata.xml`.
 4. Only after a good upload, it pushes the bump commits and the BOM tag. The tag is the plain BOM version number, with no prefix.
@@ -46,7 +46,6 @@ Open *Run workflow* on `ci_publish.yml`. Use it to publish again or to recover f
 | `module-bump` | `auto`, `none`, `patch`, `minor` or `major`. `none` publishes the current version. |
 | `bom-bump` | The same options for the BOM. |
 | `bom-module` | The BOM module path. Default `:bom`. |
-| `build-type` | `Debug` or `Release`. Default `Release`. |
 
 Example: `modules=[":libraries:core"]`, `module-bump=none`, `bom-bump=minor` publishes `core` at its current version (if R2 does not have it yet) and a new minor BOM.
 
