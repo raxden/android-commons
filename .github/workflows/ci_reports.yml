@@ -49,7 +49,11 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # The only job that saves the Gradle and Robolectric caches on master: it resolves the widest
+      # dependency set (compile and test classpaths, Robolectric jars). All other master jobs are read-only.
       - uses: raxden/android-github-actions/setup@master
+        with:
+          robolectric-cache: 'true'
 
       - name: Execute unit tests
         uses: raxden/android-github-actions/unit_tests@master
