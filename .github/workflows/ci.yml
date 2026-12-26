@@ -58,7 +58,10 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      # PR jobs only restore the Robolectric cache (master jobs save it)
       - uses: raxden/android-github-actions/setup@master
+        with:
+          robolectric-cache: 'true'
 
       # Libraries only: assemble and test in a single Gradle invocation so the
       # modules are configured and compiled once. The unit_tests action appends
@@ -73,7 +76,7 @@ jobs:
 
   status:
     name: Status
-    needs: [ info, checkstyle, verify ]
+    needs: [ info, checkstyle, verify, publishDryRun ]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     if: always()
@@ -86,11 +89,13 @@ jobs:
           INFO_RESULT: ${{ needs.info.result }}
           CHECKSTYLE_RESULT: ${{ needs.checkstyle.result }}
           VERIFY_RESULT: ${{ needs.verify.result }}
+          DRY_RUN_RESULT: ${{ needs.publishDryRun.result }}
         run: |
           set -euo pipefail
           echo "Info: $INFO_RESULT"
           echo "Code style: $CHECKSTYLE_RESULT"
           echo "Build and unit tests: $VERIFY_RESULT"
+          echo "Publish dry run: $DRY_RUN_RESULT"
 
           for result in "$INFO_RESULT" "$CHECKSTYLE_RESULT" "$VERIFY_RESULT"; do
             if [[ "$result" != "success" ]]; then
@@ -98,6 +103,12 @@ jobs:
               exit 1
             fi
           done
+
+          # The dry run is skipped on fork PRs and when no module changed
+          if [[ "$DRY_RUN_RESULT" != "success" && "$DRY_RUN_RESULT" != "skipped" ]]; then
+            echo "::error::Publish dry run did not succeed"
+            exit 1
+          fi
 
           echo "All jobs succeeded"
 
@@ -131,12 +142,26 @@ jobs:
         if: ${{ steps.changed.outputs.hasModules == 'true' }}
         uses: raxden/android-github-actions/pr_info@master
 
-      - name: Bump libraries version (local only)
+      - name: Add BOM module
+        id: modules
         if: ${{ steps.changed.outputs.hasModules == 'true' }}
+        shell: bash
+        env:
+          CHANGED_MODULES: ${{ steps.changed.outputs.value }}
+        run: |
+          set -euo pipefail
+          {
+            echo "modulesWithBom=$(echo "$CHANGED_MODULES" | jq -c '. + [":bom"] | unique')"
+            # Without the BOM: it is bumped only by its own step
+            echo "modules=$(echo "$CHANGED_MODULES" | jq -c 'map(select(. != ":bom"))')"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Bump libraries version (local only)
+        if: ${{ steps.changed.outputs.hasModules == 'true' && steps.modules.outputs.modules != '[]' }}
         uses: raxden/android-github-actions/bump_module_version@master
         with:
           version: ${{ steps.pr_info.outputs.bump }}
-          modules: ${{ steps.changed.outputs.value }}
+          modules: ${{ steps.modules.outputs.modules }}
           push: 'false'
           git-branch: ${{ github.head_ref }}
           git-user-name: ${{ vars.CI_GIT_USER_NAME }}
@@ -152,16 +177,6 @@ jobs:
           git-branch: ${{ github.head_ref }}
           git-user-name: ${{ vars.CI_GIT_USER_NAME }}
           git-user-email: ${{ vars.CI_GIT_USER_EMAIL }}
-
-      - name: Add BOM module
-        id: modules
-        if: ${{ steps.changed.outputs.hasModules == 'true' }}
-        shell: bash
-        env:
-          CHANGED_MODULES: ${{ steps.changed.outputs.value }}
-        run: |
-          set -euo pipefail
-          echo "modulesWithBom=$(echo "$CHANGED_MODULES" | jq -c '. + [":bom"] | unique')" >> "$GITHUB_OUTPUT"
 
       - name: Publish dry run
         if: ${{ steps.changed.outputs.hasModules == 'true' }}
