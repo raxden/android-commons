@@ -1,6 +1,6 @@
 # Core
 
-`commons-core` has Kotlin and JVM helpers with no Android dependency. It has the `Answer` result type, string and number helpers, and hash functions.
+`commons-core` has Kotlin helpers for Android and iOS. It does not use the Android SDK. It has the `Answer` result type, string and number helpers, and hash functions.
 
 Back to the [root README](../../README.md).
 
@@ -13,7 +13,22 @@ dependencies {
 }
 ```
 
-See the root README for the repository setup.
+See the root README for the repository setup. In a Kotlin Multiplatform module, add the same dependency to `commonMain`.
+
+## Platforms
+
+This is a Kotlin Multiplatform library. It has three targets: Android, `iosArm64` (devices) and `iosSimulatorArm64` (simulators on Apple Silicon). There is no target for simulators on Intel Macs.
+
+| Code | Android | iOS |
+|---|---|---|
+| `Answer`, `NetworkError`, `DataMapper` and the `Answer` functions | yes | yes |
+| Numbers, booleans, lists and types | yes | yes |
+| `String?.orDefault`, `String.EMPTY`, `alphanumericOnly()`, `collapseWhitespace()` | yes | yes |
+| The other string functions: diacritics, flags, countries, `capitalized`, `toDouble` | yes | no |
+| `Double.toString(locale, ...)` | yes | no |
+| `toMD5()`, `toSHA256()`, `toSHA512()` | yes | no |
+
+The Android-only functions use Java classes such as `Locale`, `Normalizer` and `MessageDigest`. You can call them from `androidMain`, not from `commonMain`.
 
 ## Answer
 
@@ -65,7 +80,7 @@ class UserMapper : DataMapper<UserDto, User>() {
 
 ## Strings
 
-All are in `com.raxdenstudios.commons.core.ext`.
+All are in `com.raxdenstudios.commons.core.ext`. Some are only for Android, see [Platforms](#platforms).
 
 | Function | Result |
 |---|---|
@@ -92,7 +107,7 @@ All are in `com.raxdenstudios.commons.core.ext`.
 - `Int?.orDefault()`, `Long?.orDefault()`, `Double?.orDefault()`, `Float?.orDefault()`, `Short?.orDefault()`, `Byte?.orDefault()`: the value, or zero.
 - `Int.ZERO`, `Long.ZERO`, `Double.ZERO` (and the same for the other types): constants.
 - `Boolean?.orDefault(default = false)`.
-- `Double.toString(locale, minimumFractionDigits = 3, maximumFractionDigits = 3)`: formats the number for a locale.
+- `Double.toString(locale, minimumFractionDigits = 3, maximumFractionDigits = 3)`: formats the number for a locale. Android only.
 
 ## Lists and types
 

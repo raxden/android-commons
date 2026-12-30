@@ -15,7 +15,15 @@ dependencies {
 }
 ```
 
-The library exposes `commons-core` and `kotlinx-coroutines-android` as `api` dependencies.
+The library exposes `commons-core` and `kotlinx-coroutines-core` as `api` dependencies. On Android it also exposes `kotlinx-coroutines-android`.
+
+## Platforms
+
+This is a Kotlin Multiplatform library. It has three targets: Android, `iosArm64` (devices) and `iosSimulatorArm64` (simulators on Apple Silicon). There is no target for simulators on Intel Macs.
+
+All the code is common, so it works on Android and iOS. In a Kotlin Multiplatform module, add `commons-coroutines` to `commonMain`.
+
+`commons-coroutines-test` is still an Android library. You can use it in Android tests, not in `commonTest`.
 
 ## What is inside
 
