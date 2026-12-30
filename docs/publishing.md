@@ -12,6 +12,31 @@ New versions are not published to Maven Central any more. Older versions are sti
 
 A published version never changes. To fix an artifact, publish a new version.
 
+## Kotlin Multiplatform libraries
+
+`commons-core` and `commons-coroutines` are Kotlin Multiplatform libraries. Each one publishes four artifacts with the same version:
+
+| Artifact | Content |
+|---|---|
+| `commons-core` | The root artifact. It keeps the same coordinates as before. It has the common metadata and points to the other artifacts. |
+| `commons-core-android` | The Android library (`.aar`). |
+| `commons-core-iosarm64` | The iOS library for devices (`.klib`). |
+| `commons-core-iossimulatorarm64` | The iOS library for simulators on Apple Silicon (`.klib`). |
+
+`commons-coroutines` has the same four artifacts.
+
+Always add the root artifact to a project. Gradle reads its `.module` file and downloads the artifact for the right platform. The BOM lists only the root artifacts.
+
+The other libraries are Android libraries and publish one artifact.
+
+## Dependencies between libraries
+
+The published `.pom` and `.module` files list the other `commons-*` libraries that a library needs. For example, `commons-pagination-co` needs `commons-coroutines`, and `commons-coroutines` needs `commons-core`.
+
+Old versions have a problem: their published files also contain excludes, so an app does not get the `commons-*` libraries that come through another library. For example, an app that adds an old `commons-pagination-co` does not get `commons-core`, and must add it too. A published version never changes, so each library has the correct files only from its first release after this fix.
+
+The root `build.gradle.kts` stops the build from using published `commons-*` artifacts instead of the local modules. It replaces them with a dependency substitution. Do not use `exclude` for this. Gradle also publishes the excludes, and apps would lose the libraries that come through another library.
+
 ## What a release does
 
 A release runs in `ci_publish.yml` on each merge to `master` that changes library modules. The modules and the BOM are released together.
@@ -55,7 +80,7 @@ Example: `modules=[":libraries:core"]`, `module-bump=none`, `bom-bump=minor` pub
 ./gradlew :bom:publishAllPublicationsToStagingRepository
 ```
 
-The files are written to `build/staging-repo`. The same task works for a library, for example `:libraries:core:publishAllPublicationsToStagingRepository`.
+The files are written to `build/staging-repo`. The same task works for a library, for example `:libraries:core:publishAllPublicationsToStagingRepository`. For a Kotlin Multiplatform library, it writes the four artifacts.
 
 ## Settings the workflow needs
 
