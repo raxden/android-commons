@@ -14,7 +14,7 @@ A published version never changes. To fix an artifact, publish a new version.
 
 ## Kotlin Multiplatform libraries
 
-`commons-core`, `commons-coroutines` and `commons-android-room` are Kotlin Multiplatform libraries. Each one publishes four artifacts with the same version:
+`commons-core`, `commons-coroutines`, `commons-android-room` and `commons-preferences` are Kotlin Multiplatform libraries. Each one publishes four artifacts with the same version:
 
 | Artifact | Content |
 |---|---|
@@ -23,7 +23,7 @@ A published version never changes. To fix an artifact, publish a new version.
 | `commons-core-iosarm64` | The iOS library for devices (`.klib`). |
 | `commons-core-iossimulatorarm64` | The iOS library for simulators on Apple Silicon (`.klib`). |
 
-`commons-coroutines` and `commons-android-room` have the same four artifacts.
+`commons-coroutines`, `commons-android-room` and `commons-preferences` have the same four artifacts.
 
 Always add the root artifact to a project. Gradle reads its `.module` file and downloads the artifact for the right platform. The BOM lists only the root artifacts.
 
