@@ -5,7 +5,7 @@
 [![codecov](https://codecov.io/gh/raxden/android-commons/branch/master/graph/badge.svg)](https://codecov.io/gh/raxden/android-commons)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-Android Commons is a set of small Kotlin libraries for Android apps. Each library is separate, so an app adds only what it needs. `commons-core`, `commons-coroutines` and `commons-android-room` are Kotlin Multiplatform libraries: they also work on iOS.
+Android Commons is a set of small Kotlin libraries for Android apps. Each library is separate, so an app adds only what it needs. `commons-core`, `commons-coroutines`, `commons-android-room` and `commons-preferences` are Kotlin Multiplatform libraries: they also work on iOS.
 
 The libraries have no DI framework, no Firebase or Play SDKs and no design system. Those parts belong to android-platform.
 
@@ -25,7 +25,7 @@ The libraries have no DI framework, no Firebase or Play SDKs and no design syste
 | [`commons-pagination`](libraries/pagination/README.md) | Base classes and models for pagination. |
 | [`commons-pagination-co`](libraries/pagination-co/README.md) | `CoPagination`, pagination with coroutines. |
 | [`commons-permissions`](libraries/permissions/README.md) | Runtime permission requests that follow the activity lifecycle. |
-| [`commons-preferences`](libraries/preferences/README.md) | Store objects as JSON in `SharedPreferences`. |
+| [`commons-preferences`](libraries/preferences/README.md) | `KeyValueStore`, a small key-value store for common code, and JSON helpers for `SharedPreferences`. Android and iOS. |
 | [`commons-time`](libraries/time/README.md) | `java.time` extensions for epoch conversion, parsing and formatting. |
 
 ## Requirements
@@ -66,7 +66,7 @@ dependencies {
 }
 ```
 
-In a Kotlin Multiplatform module, add `commons-core`, `commons-coroutines` and `commons-android-room` to `commonMain`. Use the same names: Gradle picks the Android or the iOS artifact. See [Publishing](docs/publishing.md#kotlin-multiplatform-libraries).
+In a Kotlin Multiplatform module, add `commons-core`, `commons-coroutines`, `commons-android-room` and `commons-preferences` to `commonMain`. Use the same names: Gradle picks the Android or the iOS artifact. See [Publishing](docs/publishing.md#kotlin-multiplatform-libraries).
 
 The latest BOM version is the newest tag of this repository. The current number is also in [`bom/version.properties`](bom/version.properties).
 
