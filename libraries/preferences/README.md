@@ -98,7 +98,9 @@ Good to know:
 
 The store uses the same `SharedPreferences` file, keys and types. An app can move to `KeyValueStore` and keep the files of its users. Old code can use the same file at the same time.
 
-`edit` uses `commit()`. If it returns `false`, the file keeps the old values, but `SharedPreferences` already shows the new ones. It always writes all its values, so the next write to the same file that works also saves the ones that failed. If there is none before the process ends, they are lost. So use the result of `edit`, and do not read the store to know if a write failed.
+`edit` uses `commit()`. If it returns `false`, the file and the store keep the old values. (`SharedPreferences` alone keeps the new ones in memory after a failed `commit()`, so `edit` puts the old ones back.) Until `edit` returns, readers and collectors of `observe` can already see the new values; if the write fails, `observe` can emit again with the old ones. Edits from any store over the same `SharedPreferences` instance wait for each other. A value written to the same key during a write that fails, directly in `SharedPreferences` or from one of its listeners, can be lost.
+
+Use the store with a file from `Context.getSharedPreferences`. Each `edit` reads all the values of the file, so it is not a good fit for a `SharedPreferences` that decrypts them.
 
 `KeyValueStore` has no function to clear the file, but your Android code can call `clear()` on the `SharedPreferences`. On API 28 and 29 `observe` does not emit then, because Android does not tell its listeners. From API 30, in apps that target API 30 or higher, it always emits.
 
@@ -116,7 +118,7 @@ The store keeps its values in the standard `NSUserDefaults` of the app. Each key
 
 ### Tests and previews
 
-`InMemoryKeyValueStore` keeps the values in memory. Call `failNextEdit()` to make the next `edit` return `false` and change nothing. On Android the store shows the new values after a failed write, and this class does not copy that:
+`InMemoryKeyValueStore` keeps the values in memory. Call `failNextEdit()` to make the next `edit` return `false` and change nothing:
 
 ```kotlin
 val store = InMemoryKeyValueStore()

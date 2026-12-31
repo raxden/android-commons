@@ -67,17 +67,18 @@ interface KeyValueStore {
     ): Boolean
 
     /**
-     * Runs [block] and then writes all its changes together, or none. Returns false when they could not be written.
+     * Runs [block] and then writes all its changes together, or none. Returns false when they could not be written:
+     * the store then keeps the old values.
      *
      * It blocks the thread until the write ends, so call it on an IO dispatcher. When [block] throws, nothing is
      * written and the exception reaches the caller. The [Editor] is only valid inside [block]. Reads inside [block]
      * do not see its changes yet.
      *
      * Limits of each platform:
-     * - Android: this is `commit()`. When it returns false the file keeps the old values, but `SharedPreferences`
-     *   already shows the new ones. It always writes all its values, so the next write to the same file that works
-     *   also saves the ones that failed. If there is none before the process ends, they are lost. Do not read the
-     *   store to know if a write failed.
+     * - Android: this is `commit()`. Until it returns, readers and collectors of [observe] can already see the new
+     *   values. When it fails, the old values are put back before it returns, and [observe] can emit again. Edits from
+     *   any store over the same `SharedPreferences` instance wait for each other, but a value written to the same key
+     *   during a write that fails, directly in `SharedPreferences` or from one of its listeners, can be lost.
      * - iOS: `NSUserDefaults` saves to disk later and reports no errors, so the result is always true. The keys are
      *   set one by one: another thread, or a process that dies in the middle, can see only some of them.
      */

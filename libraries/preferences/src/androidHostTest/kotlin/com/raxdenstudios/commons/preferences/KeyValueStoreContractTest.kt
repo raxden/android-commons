@@ -18,6 +18,11 @@ abstract class KeyValueStoreContractTest {
     /** A store over the data of this test, empty the first time. Every call shares the same data. */
     protected abstract fun createStore(): KeyValueStore
 
+    /** Runs one edit with [block] that cannot be written. Edits after it work again. */
+    protected abstract fun editThatFails(
+        block: KeyValueStore.Editor.() -> Unit,
+    ): Boolean
+
     @Test
     fun `Given an empty store When values are read Then null and the defaults are returned`() {
         val store = createStore()
@@ -109,6 +114,26 @@ abstract class KeyValueStoreContractTest {
         assertThat(error).hasMessageThat().isEqualTo("boom")
         assertThat("new" in store).isFalse()
         assertThat(store.getString("old")).isEqualTo("value")
+    }
+
+    @Test
+    fun `Given stored values When an edit fails Then the store keeps the old values`() {
+        val store = createStore()
+        store.edit {
+            putString("changed", "old")
+            putInt("removed", 3)
+        }
+
+        val isWritten = editThatFails {
+            putString("changed", "new")
+            putString("added", "new")
+            remove("removed")
+        }
+
+        assertThat(isWritten).isFalse()
+        assertThat(store.getString("changed")).isEqualTo("old")
+        assertThat("added" in store).isFalse()
+        assertThat(store.getInt("removed", 0)).isEqualTo(3)
     }
 
     @Test
