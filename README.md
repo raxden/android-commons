@@ -5,7 +5,7 @@
 [![codecov](https://codecov.io/gh/raxden/android-commons/branch/master/graph/badge.svg)](https://codecov.io/gh/raxden/android-commons)
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](https://opensource.org/licenses/Apache-2.0)
 
-Android Commons is a set of small Kotlin libraries for Android apps. Each library is separate, so an app adds only what it needs. `commons-core` and `commons-coroutines` are Kotlin Multiplatform libraries: they also work on iOS.
+Android Commons is a set of small Kotlin libraries for Android apps. Each library is separate, so an app adds only what it needs. `commons-core`, `commons-coroutines` and `commons-android-room` are Kotlin Multiplatform libraries: they also work on iOS.
 
 The libraries have no DI framework, no Firebase or Play SDKs and no design system. Those parts belong to android-platform.
 
@@ -66,7 +66,7 @@ dependencies {
 }
 ```
 
-In a Kotlin Multiplatform module, add `commons-core` and `commons-coroutines` to `commonMain`. Use the same names: Gradle picks the Android or the iOS artifact. See [Publishing](docs/publishing.md#kotlin-multiplatform-libraries).
+In a Kotlin Multiplatform module, add `commons-core`, `commons-coroutines` and `commons-android-room` to `commonMain`. Use the same names: Gradle picks the Android or the iOS artifact. See [Publishing](docs/publishing.md#kotlin-multiplatform-libraries).
 
 The latest BOM version is the newest tag of this repository. The current number is also in [`bom/version.properties`](bom/version.properties).
 
@@ -79,7 +79,7 @@ The latest BOM version is the newest tag of this repository. The current number 
 ./gradlew compileKotlinIosArm64 compileKotlinIosSimulatorArm64
 ```
 
-`assembleDebug` does not build `commons-core` and `commons-coroutines` for iOS. The last command does.
+`assembleDebug` does not build the Kotlin Multiplatform libraries for iOS. The last command does.
 
 ## More pages
 

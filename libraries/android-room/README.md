@@ -14,7 +14,15 @@ dependencies {
 }
 ```
 
-The library exposes `room-runtime` and `room-ktx` as `api` dependencies. You must add the Room compiler yourself. The library has no type converters.
+See the root README for the repository setup. In a Kotlin Multiplatform module, add the same dependency to `commonMain`, and the compiler to the KSP configuration of each target, for example `kspAndroid` and `kspIosArm64`.
+
+The library exposes `room-runtime` as an `api` dependency. On Android it also exposes `room-ktx`. You must add the Room compiler yourself. The library has no type converters.
+
+## Platforms
+
+This is a Kotlin Multiplatform library. It has three targets: Android, `iosArm64` (devices) and `iosSimulatorArm64` (simulators on Apple Silicon). There is no target for simulators on Intel Macs.
+
+All the code is common, so `BaseDao` works on Android and iOS. The artifact keeps the name `commons-android-room`, so apps do not have to change it.
 
 ## BaseDao
 
@@ -37,6 +45,16 @@ interface UserDao : BaseDao<UserEntity> {
     suspend fun getAll(): List<UserEntity>
 }
 ```
+
+## Tests
+
+To run the tests of this module:
+
+```bash
+./gradlew :libraries:android-room:testDebugUnitTest
+```
+
+They run on the JVM with Robolectric, against a Room database declared in the test.
 
 ## See also
 

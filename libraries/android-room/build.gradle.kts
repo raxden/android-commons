@@ -3,12 +3,30 @@ import com.raxdenstudios.publishing.model.Developer
 
 plugins {
     alias(libs.plugins.android.versioning)
-    alias(libs.plugins.android.library.conventions)
+    alias(libs.plugins.kmp.library.conventions)
+    alias(libs.plugins.ksp)
     alias(libs.plugins.android.publish.library)
 }
 
-android {
-    namespace = "com.raxdenstudios.commons.android.room"
+kotlin {
+
+    android {
+        namespace = "com.raxdenstudios.commons.android.room"
+    }
+
+    sourceSets {
+        commonMain.dependencies {
+            api(libs.room.runtime)
+        }
+        androidMain.dependencies {
+            api(libs.room.ktx)
+        }
+        getByName("androidHostTest").dependencies {
+            implementation(libs.bundles.test)
+            implementation(libs.coroutines.test)
+            implementation(libs.robolectric)
+        }
+    }
 }
 
 versioning {
@@ -29,11 +47,6 @@ publishLibrary {
 }
 
 dependencies {
-    api(libs.room.runtime)
-    api(libs.room.ktx)
-
-    testImplementation(libs.bundles.test)
-    testImplementation(libs.coroutines.test)
-    testImplementation(libs.robolectric)
-    kspTest(libs.room.compiler)
+    // The host tests declare their own Room database, so only they need the compiler
+    "kspAndroidHostTest"(libs.room.compiler)
 }
