@@ -34,9 +34,6 @@ class InMemoryKeyValueStore : KeyValueStore {
     /**
      * Makes the next [edit] return false and change nothing. Later edits work again. An [edit] whose block throws does
      * not count.
-     *
-     * This does not copy what Android does after a failed write: there the store already shows the new values, and the
-     * next write that works saves them. See [KeyValueStore.edit].
      */
     fun failNextEdit() {
         isNextEditFailing.value = true

@@ -10,6 +10,9 @@ import kotlinx.coroutines.flow.conflate
  * This `SharedPreferences` file as a [KeyValueStore]. Keys and types on disk stay the same, so files written before
  * keep working, and other code can still use the same `SharedPreferences`.
  *
+ * Use it with a file from `Context.getSharedPreferences`. Each [KeyValueStore.edit] reads all the values of the file,
+ * so it is not a good fit for a `SharedPreferences` that decrypts them.
+ *
  * ```kotlin
  * val store = context.getSharedPreferences("onboarding", Context.MODE_PRIVATE).asKeyValueStore()
  * ```
@@ -48,13 +51,51 @@ internal class SharedPreferencesKeyValueStore(
         default: Boolean,
     ): Boolean = sharedPreferences.getBoolean(key, default)
 
-    /** `commit` on purpose: `apply` would hide a write that failed. */
+    /**
+     * `commit` on purpose: `apply` would hide a write that failed. A `commit` that fails still changes the values in
+     * memory, so the old ones are put back.
+     *
+     * The lock is the `SharedPreferences` itself: `Context.getSharedPreferences` gives the same instance for the
+     * same file, so two stores over one file cannot write between the copy of the old values and their return.
+     */
     override fun edit(
         block: KeyValueStore.Editor.() -> Unit,
     ): Boolean {
+        val changes = collectChanges(block)
+        return synchronized(sharedPreferences) {
+            val storedValues = sharedPreferences.all
+            val oldValues = changes.keys.associateWith { key -> storedValues[key] }
+            val isWritten = commit(changes)
+            // The result is not used: this can fail on disk too, but the values in memory are already the old ones.
+            if (!isWritten) commit(oldValues)
+            isWritten
+        }
+    }
+
+    /** Writes [values] together. A null value removes its key. */
+    private fun commit(
+        values: Map<String, Any?>,
+    ): Boolean {
         val editor = sharedPreferences.edit()
-        SharedPreferencesEditor(editor).block()
+        values.forEach { (key, value) -> editor.put(key, value) }
         return editor.commit()
+    }
+
+    /** `Float` is here only to put back a value written by other code: [KeyValueStore.Editor] cannot write it. */
+    private fun SharedPreferences.Editor.put(
+        key: String,
+        value: Any?,
+    ) {
+        when (value) {
+            null -> remove(key)
+            is String -> putString(key, value)
+            is Set<*> -> putStringSet(key, value.filterIsInstance<String>().toSet())
+            is Int -> putInt(key, value)
+            is Long -> putLong(key, value)
+            is Boolean -> putBoolean(key, value)
+            is Float -> putFloat(key, value)
+            else -> error("Type not supported for the key $key")
+        }
     }
 
     /**
@@ -72,50 +113,4 @@ internal class SharedPreferencesKeyValueStore(
         if (emitsOnStart) trySend(Unit)
         awaitClose { sharedPreferences.unregisterOnSharedPreferenceChangeListener(listener) }
     }.conflate()
-}
-
-private class SharedPreferencesEditor(
-    private val editor: SharedPreferences.Editor,
-) : KeyValueStore.Editor {
-
-    override fun putString(
-        key: String,
-        value: String?,
-    ) {
-        editor.putString(key, value)
-    }
-
-    override fun putStringSet(
-        key: String,
-        values: Set<String>?,
-    ) {
-        editor.putStringSet(key, values?.toSet())
-    }
-
-    override fun putInt(
-        key: String,
-        value: Int,
-    ) {
-        editor.putInt(key, value)
-    }
-
-    override fun putLong(
-        key: String,
-        value: Long,
-    ) {
-        editor.putLong(key, value)
-    }
-
-    override fun putBoolean(
-        key: String,
-        value: Boolean,
-    ) {
-        editor.putBoolean(key, value)
-    }
-
-    override fun remove(
-        key: String,
-    ) {
-        editor.remove(key)
-    }
 }

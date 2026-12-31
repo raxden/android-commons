@@ -15,6 +15,13 @@ class InMemoryKeyValueStoreTest : KeyValueStoreContractTest() {
 
     override fun createStore(): KeyValueStore = store
 
+    override fun editThatFails(
+        block: KeyValueStore.Editor.() -> Unit,
+    ): Boolean {
+        store.failNextEdit()
+        return store.edit(block)
+    }
+
     @Test
     fun `Given failNextEdit When two edits run Then only the first one fails and changes nothing`() {
         store.edit { putString("key", "old") }

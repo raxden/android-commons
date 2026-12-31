@@ -17,6 +17,8 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import java.io.File
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicBoolean
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
@@ -27,6 +29,15 @@ class SharedPreferencesKeyValueStoreTest : KeyValueStoreContractTest() {
     private val preferencesFolder = File(context.dataDir, "shared_prefs")
 
     override fun createStore(): KeyValueStore = preferences("store").asKeyValueStore()
+
+    override fun editThatFails(
+        block: KeyValueStore.Editor.() -> Unit,
+    ): Boolean {
+        breakPreferencesFolder()
+        val isWritten = createStore().edit(block)
+        repairPreferencesFolder()
+        return isWritten
+    }
 
     @Test
     fun `Given a file from an earlier version When it is read through the store Then every type is the same`() {
@@ -72,31 +83,157 @@ class SharedPreferencesKeyValueStoreTest : KeyValueStoreContractTest() {
     }
 
     @Test
-    fun `Given a folder that cannot be written When edit is called Then it returns false`() {
+    fun `Given a folder that cannot be written When edit is called Then it returns false and keeps nothing`() {
         val store = createStore()
-        preferencesFolder.deleteRecursively()
-        preferencesFolder.writeText("a file where the folder should be")
+        breakPreferencesFolder()
 
         val isWritten = store.edit { putString("key", "value") }
 
         assertThat(isWritten).isFalse()
         assertThat(File(preferencesFolder, "store.xml").exists()).isFalse()
-        // SharedPreferences changes its memory before the file; the KDoc of KeyValueStore.edit warns about it.
-        assertThat(store.getString("key")).isEqualTo("value")
+        assertThat("key" in store).isFalse()
     }
 
     @Test
-    fun `Given a failed write When a later one works Then the failed values are saved too`() {
+    fun `Given a failed write When a later one works Then the failed values are not saved`() {
         val store = createStore()
-        preferencesFolder.deleteRecursively()
-        preferencesFolder.writeText("a file where the folder should be")
-        store.edit { putString("failed", "value") }
-        preferencesFolder.delete()
+        store.edit { putString("changed", "old") }
+        editThatFails {
+            putString("changed", "rejected")
+            putString("added", "rejected")
+        }
 
         val isWritten = store.edit { putString("other", "value") }
 
         assertThat(isWritten).isTrue()
-        assertThat(fileText("store")).contains("failed")
+        assertThat(store.getString("changed")).isEqualTo("old")
+        assertThat("added" in store).isFalse()
+        assertThat(fileText("store")).contains(">old<")
+        assertThat(fileText("store")).contains("other")
+        assertThat(fileText("store")).doesNotContain("added")
+        assertThat(fileText("store")).doesNotContain("rejected")
+    }
+
+    @Test
+    fun `Given values of every type When an edit that changes them fails Then they keep the old values`() {
+        val preferences = preferences("store").apply { writeEveryType() }
+        val oldValues = preferences.all
+
+        val isWritten = editThatFails {
+            putString("string", "rejected")
+            putStringSet("set", setOf("c"))
+            putInt("int", 30)
+            putLong("long", 40L)
+            putBoolean("boolean", false)
+        }
+
+        assertThat(isWritten).isFalse()
+        assertThat(preferences.all).isEqualTo(oldValues)
+    }
+
+    @Test
+    fun `Given an empty file When an edit that adds every type fails Then no key exists`() {
+        val isWritten = editThatFails {
+            putString("string", "text")
+            putStringSet("set", setOf("a"))
+            putInt("int", 3)
+            putLong("long", 4L)
+            putBoolean("boolean", true)
+        }
+
+        assertThat(isWritten).isFalse()
+        assertThat(preferences("store").all).isEmpty()
+    }
+
+    @Test
+    fun `Given values of every type When an edit that removes them fails Then they are back`() {
+        val preferences = preferences("store").apply { writeEveryType() }
+        val oldValues = preferences.all
+
+        val isWritten = editThatFails {
+            putString("string", null)
+            putStringSet("set", null)
+            remove("int")
+            remove("long")
+            remove("boolean")
+        }
+
+        assertThat(isWritten).isFalse()
+        assertThat(preferences.all).isEqualTo(oldValues)
+    }
+
+    @Test
+    fun `Given a Float from SharedPreferences When an edit that overwrites it fails Then the Float is back`() {
+        val preferences = preferences("store")
+        preferences.edit().putFloat("float", 1.5f).commit()
+
+        val isWritten = editThatFails { putString("float", "rejected") }
+
+        assertThat(isWritten).isFalse()
+        assertThat(preferences.getFloat("float", 0f)).isEqualTo(1.5f)
+    }
+
+    @Test
+    fun `Given a Float from SharedPreferences When an edit that removes it fails Then the Float is back`() {
+        val preferences = preferences("store")
+        preferences.edit().putFloat("float", 1.5f).commit()
+
+        val isWritten = editThatFails { remove("float") }
+
+        assertThat(isWritten).isFalse()
+        assertThat(preferences.getFloat("float", 0f)).isEqualTo(1.5f)
+    }
+
+    @Test
+    fun `Given a key that is not in the edit When the edit fails Then it is not written back`() {
+        val delegate = preferences("store")
+        delegate.edit().putString("untouched", "old").commit()
+        val preferences = FailingOncePreferences(delegate) {
+            delegate.edit().putString("untouched", "new").commit()
+        }
+
+        val isWritten = preferences.asKeyValueStore().edit { putString("key", "rejected") }
+
+        assertThat(isWritten).isFalse()
+        assertThat(delegate.getString("untouched", null)).isEqualTo("new")
+        assertThat(delegate.contains("key")).isFalse()
+    }
+
+    @Test
+    fun `Given a failing edit When another store writes the same key from another thread Then its value is kept`() {
+        val delegate = preferences("store")
+        delegate.edit().putString("key", "old").commit()
+        var isOtherWritten = false
+        lateinit var otherThread: Thread
+        val preferences = FailingOncePreferences(delegate) {
+            otherThread.start()
+            otherThread.awaitBlockedOrFinished()
+        }
+        otherThread = Thread {
+            isOtherWritten = preferences.asKeyValueStore().edit { putString("key", "other") }
+        }
+
+        val isWritten = preferences.asKeyValueStore().edit { putString("key", "rejected") }
+        otherThread.join(THREAD_TIMEOUT_MILLIS)
+
+        assertThat(isWritten).isFalse()
+        assertThat(isOtherWritten).isTrue()
+        assertThat(delegate.getString("key", null)).isEqualTo("other")
+    }
+
+    @Test
+    fun `Given a key observed When an edit fails Then the last emission reads the old value`() = runTest {
+        val store = createStore()
+        store.edit { putString("key", "old") }
+        val values = mutableListOf<String?>()
+        backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            store.observe("key").collect { values += store.getString("key") }
+        }
+
+        editThatFails { putString("key", "rejected") }
+
+        assertThat(values).isNotEmpty()
+        assertThat(values.last()).isEqualTo("old")
     }
 
     @Test
@@ -164,6 +301,25 @@ class SharedPreferencesKeyValueStoreTest : KeyValueStoreContractTest() {
         return emissions
     }
 
+    /** A file where the folder should be, so every write fails. */
+    private fun breakPreferencesFolder() {
+        preferencesFolder.deleteRecursively()
+        preferencesFolder.writeText("a file where the folder should be")
+    }
+
+    private fun repairPreferencesFolder() {
+        preferencesFolder.delete()
+    }
+
+    /** A thread that waits for a lock is blocked, so this ends both with and without a lock in the store. */
+    private fun Thread.awaitBlockedOrFinished() {
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(THREAD_TIMEOUT_MILLIS)
+        while (state != Thread.State.BLOCKED && state != Thread.State.TERMINATED) {
+            check(System.nanoTime() < deadline) { "The thread neither blocked nor finished: $state" }
+            Thread.yield()
+        }
+    }
+
     private fun preferences(
         name: String,
     ): SharedPreferences = context.getSharedPreferences(name, Context.MODE_PRIVATE)
@@ -203,7 +359,36 @@ class SharedPreferencesKeyValueStoreTest : KeyValueStoreContractTest() {
         }
     }
 
+    /**
+     * The first `commit` changes the values like a real one, runs [onFailedCommit] and returns false. The next ones
+     * work.
+     */
+    private class FailingOncePreferences(
+        private val delegate: SharedPreferences,
+        private val onFailedCommit: () -> Unit,
+    ) : SharedPreferences by delegate {
+
+        private val isNextCommitFailing = AtomicBoolean(true)
+
+        override fun edit(): SharedPreferences.Editor = FailingEditor(delegate.edit())
+
+        private inner class FailingEditor(
+            private val editor: SharedPreferences.Editor,
+        ) : SharedPreferences.Editor by editor {
+
+            override fun commit(): Boolean {
+                val isFailing = isNextCommitFailing.getAndSet(false)
+                val isWritten = editor.commit()
+                if (!isFailing) return isWritten
+                onFailedCommit()
+                return false
+            }
+        }
+    }
+
     private companion object {
+        const val THREAD_TIMEOUT_MILLIS = 10_000L
+
         /** What Android writes for one value of each type. */
         val EXISTING_FILE = """
             <?xml version='1.0' encoding='utf-8' standalone='yes' ?>
